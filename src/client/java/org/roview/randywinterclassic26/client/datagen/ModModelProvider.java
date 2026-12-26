@@ -88,5 +88,7 @@ public class ModModelProvider extends FabricModelProvider {
 		itemModelGenerators.generateFlatItem(ModItems.BASIC_HEALTH_CHARM, ModelTemplates.FLAT_ITEM);
 		itemModelGenerators.generateFlatItem(ModItems.SUPER_HEALTH_CHARM, ModelTemplates.FLAT_ITEM);
 		itemModelGenerators.generateFlatItem(ModItems.GROWTH_CHARM, ModelTemplates.FLAT_ITEM);
+		itemModelGenerators.generateFlatItem(ModItems.CROPWHISPERER_CHARM, ModelTemplates.FLAT_ITEM);
+		itemModelGenerators.generateFlatItem(ModItems.TRACTOR_CHARM, ModelTemplates.FLAT_ITEM);
 	}
 }

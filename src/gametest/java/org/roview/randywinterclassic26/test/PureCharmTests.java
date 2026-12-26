@@ -40,16 +40,16 @@ public class PureCharmTests {
 	}
 
 	@GameTest
-	public void exactlyTheTwentyOneQualifyingCharmsHaveADistinctFlowerRecipe(GameTestHelper helper) {
+	public void exactlyTheTwentyThreeQualifyingCharmsHaveADistinctFlowerRecipe(GameTestHelper helper) {
 		List<Item> expected = List.of(ModItems.QUIVER_CHARM, ModItems.MAGNET_CHARM, ModItems.NIGHT_EYE_CHARM, ModItems.FEATHER_CHARM,
 				ModItems.GILL_CHARM, ModItems.HEARTH_CHARM, ModItems.LANTERN_CHARM, ModItems.WISDOM_CHARM, ModItems.ANGLER_CHARM,
 				ModItems.SPRINTER_CHARM, ModItems.ZOOM_CHARM, ModItems.REMEMBRANCE_CHARM, ModItems.HAT_CHARM, ModItems.BASIC_MAP_CHARM,
 				ModItems.ENDER_CHEST_CHARM, ModItems.BASIC_SATCHEL_CHARM, ModItems.SHROUD_CHARM, ModItems.KEEPSAKE_CHARM,
-				ModItems.SATIETY_CHARM, ModItems.SUPER_SATCHEL_CHARM, ModItems.SUPER_MAP_CHARM);
+				ModItems.SATIETY_CHARM, ModItems.SUPER_SATCHEL_CHARM, ModItems.SUPER_MAP_CHARM, ModItems.CROPWHISPERER_CHARM, ModItems.TRACTOR_CHARM);
 		helper.assertValueEqual(ModItems.PURE_FLOWERS.keySet(), Set.copyOf(expected), "qualifying charms");
-		helper.assertValueEqual(new HashSet<>(ModItems.PURE_FLOWERS.values()).size(), 21, "every flower is different");
+		helper.assertValueEqual(new HashSet<>(ModItems.PURE_FLOWERS.values()).size(), 23, "every flower is different");
 		var server = helper.getLevel().getServer();
-		helper.assertValueEqual(CharmRecipe.allPure(server).size(), 21, "pure recipes");
+		helper.assertValueEqual(CharmRecipe.allPure(server).size(), 23, "pure recipes");
 		for (Item charm : expected) {
 			CharmRecipe recipe = CharmRecipe.pureFor(server, charm).orElseThrow();
 			List<Item> cells = recipe.shape().orElseThrow().ingredients().stream()

@@ -12,6 +12,7 @@ Deploying · Known issues and open items · Design history · Code map · Saved 
 Adding a charm · Testing · 26.4 API facts
 
 ## Status (2026-12-26)
+- Version 1.3.8 (user requests): two Common charms, **Cropwhisperer** and **Tractor** (60 charms; 23 can be Pure). 241 server tests passed. **Unseen in a real client** (icons only checked as images). Choices made without asking: sneaking stops Tractor replanting; Tractor replants unripe crops too; seeds are looked for in the inventory and satchel, for 2 s after the break.
 - Version 1.3.7 (user requests): **One Shot fixes the aim**: from the key press until the beam ends the shooter can't turn or move themselves (mouse and movement input blocked on the client; the server fires along the angles at the key press, sent in `BeamPayload`). Recoil, knockback and falling still move them. The old 60% slow is gone. **A Pure Shrimp is always gentle** (`ViltrumiteCombat.gentleLocked`): N does nothing but say so, no slam, ramming or craters; so in flight V goes to the other charm. **The client lock is unseen in a real client.**
 - Version 1.3.1 (user requests): no totem for the Viltrumite; the fall is now a 35 s show (`/charms viltrumite preview`); Pure Shrimp has an ordinary body, no music, and needs only fragments; One Shot charges 1 s and recoils; Phoenix 90 s; no Shroud with Legendary/Mythic. 231 server tests passed 12 runs in a row. **The show, gong, title text, charge animation and recoil are unseen and unheard in a real client.**
 - Version 1.3.0 (user requests): **one Viltrumite** (see "The Viltrumite" under How charms work) and new commands `/charms add all|<charm> [players]`, `/charms remove all|<charm> <players>` (replacing `unlockall`/`removeall`). 227 server tests passed 10 runs in a row. **The boss bar, the fall show, the confirm click, the key sharing and the HUD are unseen in a real client.** Client gametests not run.
@@ -40,7 +41,7 @@ Adding a charm · Testing · 26.4 API facts
 - Minecraft 26.4.1 · Java 25 · Fabric Loader 0.20.1 · Fabric API 0.170.0+26.4.1 (see `gradle.properties`).
 - Loom 1.20-SNAPSHOT (plugin id `net.fabricmc.fabric-loom`) · Gradle 9.9.4 (wrapper).
 - Xaero's Minimap `fabric-26.4-26.6.4` and World Map `fabric-26.4-1.47.5`, from Modrinth's maven, `runtimeOnly`.
-- Mod id `randywinterclassic26`; package `org.roview.randywinterclassic26`; mod version 1.3.7 (1.3.7: One Shot fixes the aim, the Pure Shrimp is always gentle; 1.3.6: the fall's charm faces the viewer, Pure Shrimp tooltip, a client test for the newest features; 1.3.5: the fall's beam is full height at once, user; 1.3.4: preview as bystander or Viltrumite; 1.3.3: the preview lifts you; 1.3.2: the fall's rays and beam drawn as real light; 1.3.1: the big Viltrumite fall, plainer Pure Shrimp, recoil, Phoenix 90 s, Shroud rule; 1.3.0: one Viltrumite, /charms add and remove; 1.2.0: any-order notches, HUD and tab list charms, portal/Tiny/Remembrance fixes; 1.1.2 added Discord announcements and /charms removeall; 1.1.1 added the two Pure advancements, pure sweeps and a full test pass; 1.1.0 added Pure Charms, armor-off and the flight music; 1.0.2 was before them; 1.0.1 fixed the Necromancer icon; 1.0.0 was released first, with a corrupt Necromancer icon; releases are GitHub Releases tagged `v<version>` with the jar attached, and the `version` in `gradle.properties` must be bumped for each).
+- Mod id `randywinterclassic26`; package `org.roview.randywinterclassic26`; mod version 1.3.8 (1.3.8: Cropwhisperer and Tractor; 1.3.7: One Shot fixes the aim, the Pure Shrimp is always gentle; 1.3.6: the fall's charm faces the viewer, Pure Shrimp tooltip, a client test for the newest features; 1.3.5: the fall's beam is full height at once, user; 1.3.4: preview as bystander or Viltrumite; 1.3.3: the preview lifts you; 1.3.2: the fall's rays and beam drawn as real light; 1.3.1: the big Viltrumite fall, plainer Pure Shrimp, recoil, Phoenix 90 s, Shroud rule; 1.3.0: one Viltrumite, /charms add and remove; 1.2.0: any-order notches, HUD and tab list charms, portal/Tiny/Remembrance fixes; 1.1.2 added Discord announcements and /charms removeall; 1.1.1 added the two Pure advancements, pure sweeps and a full test pass; 1.1.0 added Pure Charms, armor-off and the flight music; 1.0.2 was before them; 1.0.1 fixed the Necromancer icon; 1.0.0 was released first, with a corrupt Necromancer icon; releases are GitHub Releases tagged `v<version>` with the jar attached, and the `version` in `gradle.properties` must be bumped for each).
   `RandyWinterClassic26.id("x")` makes `randywinterclassic26:x`.
 - Loom uses `splitEnvironmentSourceSets()`. `gradle.properties` turns on parallel builds and the configuration
   cache, with `-Xmx1G`.
@@ -126,7 +127,7 @@ Adding a charm · Testing · 26.4 API facts
 - **Each charm can be crafted only once.**
 - **Upgrades** (Super X needs Basic X) need the lower tier *in the collection*. It isn't used up:
   the player keeps both. Recipes don't put charms in the grid; required charms are a separate `requires` list.
-- **Pure charms (user, 2026-12-21):** 21 charms qualify (`ModItems.PURE_FLOWERS`: Quiver, Magnet, Night Eye, Feather, Gill, Hearth, Lantern, Wisdom, Angler, Sprinter, Zoom, Remembrance, Hat, Basic Map, Ender Chest, Basic Satchel, Shroud, Keepsake, Satiety, Super Satchel, Super Map). A Pure charm is not a separate item or a separate entry: once a qualifying charm is **owned**, the recipe panel shows its **Pure recipe** (8 Dragon's Breath around one flower, a different flower each) and **Shift + left click** crafts it (button `CharmMenu.PURIFY_BUTTON + i`, server `CharmRecipe.pureFor(...).craft`; the charm stays in the collection, nothing else is used up, once only). It is the same charm in every way except it **costs 0 notches**, is worn only in one of **`Charm.PURE_SLOTS` = 5 extra slots** (separate from the nine; up to 14 worn), and shows pale white in the menu. The one-per-family rule still applies across both kinds. Purifying a worn charm keeps it worn in a pure slot, or takes it off if the five are full. `Charm.equipped(player)` still lists everything worn (so every power works unchanged); `equippedNormal` / `equippedPure` split it, and `Charm.cost(player, item)` is 0 for Pure. State: attachment `pure_charms`. `Charm.forget` clears it.
+- **Pure charms (user, 2026-12-21):** 23 charms qualify (`ModItems.PURE_FLOWERS`: Quiver, Magnet, Night Eye, Feather, Gill, Hearth, Lantern, Wisdom, Angler, Sprinter, Zoom, Remembrance, Hat, Basic Map, Ender Chest, Basic Satchel, Shroud, Keepsake, Satiety, Super Satchel, Super Map, Cropwhisperer, Tractor). A Pure charm is not a separate item or a separate entry: once a qualifying charm is **owned**, the recipe panel shows its **Pure recipe** (8 Dragon's Breath around one flower, a different flower each) and **Shift + left click** crafts it (button `CharmMenu.PURIFY_BUTTON + i`, server `CharmRecipe.pureFor(...).craft`; the charm stays in the collection, nothing else is used up, once only). It is the same charm in every way except it **costs 0 notches**, is worn only in one of **`Charm.PURE_SLOTS` = 5 extra slots** (separate from the nine; up to 14 worn), and shows pale white in the menu. The one-per-family rule still applies across both kinds. Purifying a worn charm keeps it worn in a pure slot, or takes it off if the five are full. `Charm.equipped(player)` still lists everything worn (so every power works unchanged); `equippedNormal` / `equippedPure` split it, and `Charm.cost(player, item)` is 0 for Pure. State: attachment `pure_charms`. `Charm.forget` clears it.
 - **Equipping:** in the Charms menu, click an owned charm to equip it or take it off. **Not for 10 s after you deal or take damage** (`CombatLock`; only the menu checks it; creative players are exempt; the menu shows a countdown). No overcharming: a charm that doesn't fit can't be equipped (user's choice). The menu opens with **K**
   only, **and by a Charms button on the inventory screen (the Shrimp Charm icon, right of the Ender Chest button; the user asked for it back on 2026-12-21)**. There is still no charm slot in the inventory.
 - **Notches:** at most 9 charms equipped (`Charm.SLOTS`), sharing a budget of up to 9 notches (`Charm.NOTCHES`).
@@ -167,10 +168,12 @@ Two server-wide stages, saved with the world (`shrimp_throne`).
 - `/charms viltrumite reset` starts the first stage again (everyone keeps the charm, ordinary and unworn); `/charms viltrumite release` frees it from the current holder, offline or not.
 - **Tests run with the rules off** (`ShrimpThrone.setEnforced(false)` in `XaeroTestSetup`); `ThroneTests` turns them on in `alone_` batches. Never run a command that names a player outside an `alone_` test.
 
-## The charms (58; `ModItems.CHARMS` is sorted by rarity, Common first, Shrimp last)
+## The charms (60; `ModItems.CHARMS` is sorted by rarity, Common first, Shrimp last)
 | Charm | Rarity | What it does | Code |
 |---|---|---|---|
 | Growth | Common | Empty-hand right-click = infinite bone meal (not in adventure mode) | GrowthPower |
+| Cropwhisperer | Common | 5x the harvest (seeds too) from ripe wheat, carrots, potatoes, beetroot, nether wart, cocoa, sweet berries (broken or picked) and pitcher plants; never melons, pumpkins or torchflowers (their drops can be placed again). Crops and stems within 6 blocks (3 up/down) grow about 3x as fast; wearers don't stack. Multiplies on top of Lucky's Fortune | CropwhispererPower, Crops |
+| Tractor | Common | Replants a broken crop (stems and farmland torchflowers too; not cane, cactus or bamboo) from a seed in the inventory or satchel, waiting 2 s for one to be picked up; sneak to break for good | TractorPower |
 | Quiver | Common | 25% chance a shot uses no arrow (that arrow can't be picked up) | CommonPowers, ProjectileWeaponItemMixin |
 | Magnet | Common | Pulls items within 6 blocks | CommonPowers |
 | Night Eye | Common | Night vision (doesn't touch real potion effects) | CommonPowers |
@@ -272,6 +275,8 @@ Source of truth: `client/datagen/ModRecipeProvider.java`. "+ X" means the charm 
 | Charm | Ingredients (summary) |
 |---|---|
 | Growth | bone block, saplings, moss blocks |
+| Cropwhisperer | golden hoe, hay bales, bone meal |
+| Tractor | iron hoe, iron ingots, minecart, coal |
 | Quiver | bow, 2 arrows, 2 string |
 | Magnet | compass, iron ingots, redstone |
 | Night Eye | golden carrot, glow ink sacs, glowstone dust |
@@ -328,7 +333,7 @@ Source of truth: `client/datagen/ModRecipeProvider.java`. "+ X" means the charm 
 | The Rival | Nether Star, 3 echo shards, a lightning rod (top-left corner), rabbit feet, sugar, Music Disc Pigstep |
 | Icarus' | Nether Star, elytra, feathers, honeycomb, phantom membranes, 2 resin clumps |
 | Enderman | Nether Star, dragon's breath, ender pearls, Dragon Head, 2 chorus fruit |
-| Pure version of each qualifying charm | 8 Dragon's Breath around a flower (own the charm; shift + click): Quiver red tulip, Magnet cornflower, Night Eye closed eyeblossom, Feather white tulip, Gill blue orchid, Hearth orange tulip, Lantern torchflower, Wisdom allium, Angler azure bluet, Sprinter dandelion, Zoom oxeye daisy, Remembrance lily of the valley, Hat pink tulip, Basic Map poppy, Ender Chest open eyeblossom, Basic Satchel sunflower, Shroud wither rose, Keepsake peony, Satiety rose bush, Super Satchel lilac, Super Map pitcher plant (`ModItems.PURE_FLOWERS`; recipe files `charm/pure_<id>.json`, flag `pure`) |
+| Pure version of each qualifying charm | 8 Dragon's Breath around a flower (own the charm; shift + click): Quiver red tulip, Magnet cornflower, Night Eye closed eyeblossom, Feather white tulip, Gill blue orchid, Hearth orange tulip, Lantern torchflower, Wisdom allium, Angler azure bluet, Sprinter dandelion, Zoom oxeye daisy, Remembrance lily of the valley, Hat pink tulip, Basic Map poppy, Ender Chest open eyeblossom, Basic Satchel sunflower, Shroud wither rose, Keepsake peony, Satiety rose bush, Super Satchel lilac, Super Map pitcher plant, Cropwhisperer cactus flower, Tractor wildflowers (`ModItems.PURE_FLOWERS`; recipe files `charm/pure_<id>.json`, flag `pure`) |
 | Shrimp | (Pure stage: the four fragments only) **no items**: all four Shrimp Fragments + **every other charm in the collection** (user, 2026-12-21; the recipe flag `every_other_charm`, so new charms count automatically; the Legendaries are no longer named in it) |
 
 ## Keys, commands, gamerules
@@ -359,7 +364,7 @@ The punch, flight and double jump use vanilla's attack, sprint and jump keys.
 - A client that already saved an old default in `options.txt` keeps it until reset in Controls ("Reset" on each key).
   Old defaults: R One Shot, N Enderman, `.` morph, `[` brush, `;` `'` portals, C zoom, I slam, V grab, J phase.
 
-**Commands** (need the `/give` permission level): `/charms remove all|<charm> <players>` takes charms away; `/charms viltrumite reset|release` (see The Viltrumite); `/charms add <charm> [players]` puts one in the collection (names as players see them: `magnet`, `one_shot`, `double_jump`, `dream_luck`, `the_rival`); `/charms add all [players]` gives every charm (the 21 qualifying ones already Pure), every fragment
+**Commands** (need the `/give` permission level): `/charms remove all|<charm> <players>` takes charms away; `/charms viltrumite reset|release` (see The Viltrumite); `/charms add <charm> [players]` puts one in the collection (names as players see them: `magnet`, `one_shot`, `double_jump`, `dream_luck`, `the_rival`); `/charms add all [players]` gives every charm (the 23 qualifying ones already Pure), every fragment
 and all notches, for testing.
 
 **Gamerules:** `randywinterclassic26:one_shot_griefing` (default true: the beam destroys blocks and objects),
@@ -394,7 +399,7 @@ terrain) and `randywinterclassic26:explosive_arrow_griefing` (default false).
 - After updating Xaero, run the client gametest and look at screenshots 10 to 13.
 
 ## Deploying (what the user was told)
-- `./gradlew build` → `build/libs/randywinterclassic26-1.3.7.jar` (not the `-sources` jar).
+- `./gradlew build` → `build/libs/randywinterclassic26-1.3.8.jar` (not the `-sources` jar).
 - After any change, the server and every client need the new jar. Bump `version` in `gradle.properties` for each
   release so the file names differ, and tell the user to redistribute the jar.
 - Server **and** every client need four jars in `mods`: this mod, Fabric API, Xaero's Minimap, Xaero's World Map,
@@ -457,7 +462,7 @@ entrypoint, in src/client).
   it gives nothing), perk tooltip keys (keys ending `.hint` render dark grey; at most 4 stat lines), and `use()`,
   which learns the charm. `charm/CharmRarity` (colour + notches), `charm/RarityItem` (marker for treasure items),
   `charm/CharmAdvancements`, `charm/ShrimpFragments`.
-- Pure recipes are `CharmRecipe`s with `pure=true`: `CharmRecipe.all` returns only the ordinary 58, `allPure`/`pureFor` the 21 pure ones; both kinds go to clients in `CharmRecipesPayload` (`CharmRecipesClient.pureRecipeFor`).
+- Pure recipes are `CharmRecipe`s with `pure=true`: `CharmRecipe.all` returns only the ordinary 60, `allPure`/`pureFor` the 23 pure ones; both kinds go to clients in `CharmRecipesPayload` (`CharmRecipesClient.pureRecipeFor`).
 - `charm/CharmMenu`: the Charms menu. It has **no slots**. Buttons `unlockButton(0..7)` unlock a notch with that item;
   `toggleButton(i) = 100 + i` (i = index into `ModItems.CHARMS`) crafts the charm if unowned, otherwise toggles
   it. It overrides `broadcastChanges` to also sync `player.inventoryMenu`: the server only syncs the open menu's

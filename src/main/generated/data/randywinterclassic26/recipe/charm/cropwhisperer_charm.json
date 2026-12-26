@@ -1,0 +1,16 @@
+{
+  "type": "randywinterclassic26:charm",
+  "result": "randywinterclassic26:cropwhisperer_charm",
+  "shape": {
+    "key": {
+      "B": "minecraft:bone_meal",
+      "G": "minecraft:golden_hoe",
+      "H": "minecraft:hay_block"
+    },
+    "pattern": [
+      "BHB",
+      "HGH",
+      "BHB"
+    ]
+  }
+}

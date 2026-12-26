@@ -1,0 +1,16 @@
+{
+  "type": "randywinterclassic26:charm",
+  "pure": true,
+  "result": "randywinterclassic26:cropwhisperer_charm",
+  "shape": {
+    "key": {
+      "D": "minecraft:dragon_breath",
+      "F": "minecraft:cactus_flower"
+    },
+    "pattern": [
+      "DDD",
+      "DFD",
+      "DDD"
+    ]
+  }
+}

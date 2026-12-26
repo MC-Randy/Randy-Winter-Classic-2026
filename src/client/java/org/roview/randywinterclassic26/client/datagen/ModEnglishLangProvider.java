@@ -38,6 +38,14 @@ public class ModEnglishLangProvider extends FabricLanguageProvider {
 		builder.add("item.randywinterclassic26.basic_health_charm.desc", "A little more to lose.");
 		builder.add(ModItems.SUPER_HEALTH_CHARM, "Super Health");
 		builder.add("item.randywinterclassic26.super_health_charm.desc", "Wounds close as fast as they open.");
+		builder.add(ModItems.CROPWHISPERER_CHARM, "Cropwhisperer");
+		builder.add("item.randywinterclassic26.cropwhisperer_charm.desc", "They grow better if you talk to them.");
+		builder.add("tooltip.randywinterclassic26.perk.cropwhisperer", "\u2618 5x harvest from ripe crops");
+		builder.add("tooltip.randywinterclassic26.perk.cropwhisperer_growth", "\u2618 Crops near you grow 3x as fast");
+		builder.add(ModItems.TRACTOR_CHARM, "Tractor");
+		builder.add("item.randywinterclassic26.tractor_charm.desc", "Reap. Sow. Repeat.");
+		builder.add("tooltip.randywinterclassic26.perk.tractor", "\u25a0 Replants the crops you break");
+		builder.add("tooltip.randywinterclassic26.perk.tractor.hint", "Uses a seed you carry. Sneak to stop.");
 		builder.add(ModItems.GROWTH_CHARM, "Growth");
 		builder.add("item.randywinterclassic26.growth_charm.desc", "Nature answers your touch.");
 

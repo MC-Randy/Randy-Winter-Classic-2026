@@ -1,0 +1,17 @@
+{
+  "type": "randywinterclassic26:charm",
+  "result": "randywinterclassic26:tractor_charm",
+  "shape": {
+    "key": {
+      "C": "minecraft:coal",
+      "H": "minecraft:iron_hoe",
+      "I": "minecraft:iron_ingot",
+      "M": "minecraft:minecart"
+    },
+    "pattern": [
+      " H ",
+      "IMI",
+      "C C"
+    ]
+  }
+}

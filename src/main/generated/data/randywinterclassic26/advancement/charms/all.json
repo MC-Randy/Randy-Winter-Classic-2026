@@ -25,6 +25,9 @@
     "basic_strength_charm": {
       "trigger": "minecraft:impossible"
     },
+    "cropwhisperer_charm": {
+      "trigger": "minecraft:impossible"
+    },
     "double_double_jump_charm": {
       "trigger": "minecraft:impossible"
     },
@@ -157,6 +160,9 @@
     "toothbrush_charm": {
       "trigger": "minecraft:impossible"
     },
+    "tractor_charm": {
+      "trigger": "minecraft:impossible"
+    },
     "veinminer_charm": {
       "trigger": "minecraft:impossible"
     },
@@ -233,6 +239,12 @@
     ],
     [
       "toothbrush_charm"
+    ],
+    [
+      "cropwhisperer_charm"
+    ],
+    [
+      "tractor_charm"
     ],
     [
       "basic_mining_charm"

@@ -10,6 +10,9 @@
     "basic_satchel_charm": {
       "trigger": "minecraft:impossible"
     },
+    "cropwhisperer_charm": {
+      "trigger": "minecraft:impossible"
+    },
     "ender_chest_charm": {
       "trigger": "minecraft:impossible"
     },
@@ -56,6 +59,9 @@
       "trigger": "minecraft:impossible"
     },
     "super_satchel_charm": {
+      "trigger": "minecraft:impossible"
+    },
+    "tractor_charm": {
       "trigger": "minecraft:impossible"
     },
     "wisdom_charm": {
@@ -116,6 +122,12 @@
     ],
     [
       "hat_charm"
+    ],
+    [
+      "cropwhisperer_charm"
+    ],
+    [
+      "tractor_charm"
     ],
     [
       "basic_map_charm"

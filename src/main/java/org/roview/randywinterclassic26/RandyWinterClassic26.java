@@ -41,6 +41,8 @@ public class RandyWinterClassic26 implements ModInitializer {
 		Charm.init();
 		ViltrumitePower.init();
 		GrowthPower.init();
+		org.roview.randywinterclassic26.power.CropwhispererPower.init();
+		org.roview.randywinterclassic26.power.TractorPower.init();
 		ViltrumiteCombat.init();
 		ViltrumiteMoves.init();
 		CharmsCommand.init();

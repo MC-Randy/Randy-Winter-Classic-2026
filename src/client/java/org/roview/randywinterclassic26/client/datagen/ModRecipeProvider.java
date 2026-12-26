@@ -322,6 +322,27 @@ public class ModRecipeProvider extends FabricRecipeProvider {
 						.define('S', Items.STICK)
 						.save(this.output);
 
+				// Cropwhisperer Charm (Common): a golden hoe, hay bales, bone meal.
+				this.charm(ModItems.CROPWHISPERER_CHARM)
+						.pattern("BHB")
+						.pattern("HGH")
+						.pattern("BHB")
+						.define('B', Items.BONE_MEAL)
+						.define('H', Items.HAY_BLOCK)
+						.define('G', Items.GOLDEN_HOE)
+						.save(this.output);
+
+				// Tractor Charm (Common): an iron hoe, iron, a minecart, coal for fuel.
+				this.charm(ModItems.TRACTOR_CHARM)
+						.pattern(" H ")
+						.pattern("IMI")
+						.pattern("C C")
+						.define('H', Items.IRON_HOE)
+						.define('I', Items.IRON_INGOT)
+						.define('M', Items.MINECART)
+						.define('C', Items.COAL)
+						.save(this.output);
+
 				// Zoom Charm (Common): glass, iron, a spyglass.
 				this.charm(ModItems.ZOOM_CHARM)
 						.pattern("GIG")

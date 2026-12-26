@@ -138,6 +138,13 @@ public final class ModItems {
 	public static final Item GROWTH_CHARM = charm("growth_charm", CharmRarity.COMMON, new Stats("growth_charm"),
 			List.of("tooltip.randywinterclassic26.perk.growth", "tooltip.randywinterclassic26.perk.growth.hint"));
 
+	/** Common: five times the crops, and they grow faster around you (CropwhispererPower). */
+	public static final Item CROPWHISPERER_CHARM = charm("cropwhisperer_charm", CharmRarity.COMMON, new Stats("cropwhisperer_charm"),
+			List.of("tooltip.randywinterclassic26.perk.cropwhisperer", "tooltip.randywinterclassic26.perk.cropwhisperer_growth"));
+	/** Common: crops you break are planted again (TractorPower). */
+	public static final Item TRACTOR_CHARM = charm("tractor_charm", CharmRarity.COMMON, new Stats("tractor_charm"),
+			List.of("tooltip.randywinterclassic26.perk.tractor", "tooltip.randywinterclassic26.perk.tractor.hint"));
+
 	/** Uncommon: one extra jump in mid-air, which restarts the fall (DoubleJumpPower). */
 	public static final Item WINGS_CHARM = charm("wings_charm", CharmRarity.UNCOMMON, new Stats("wings_charm"),
 			List.of("tooltip.randywinterclassic26.perk.double_jump", "tooltip.randywinterclassic26.perk.double_jump.hint"));
@@ -288,7 +295,7 @@ public final class ModItems {
 
 	/** Every charm, in the order the Charms menu lists them: by rarity, Common first, the Shrimp Charm last (the sort is stable, so charms of one rarity keep the order they are written in). */
 	public static final List<CharmItem> CHARMS = Stream.of(GROWTH_CHARM, QUIVER_CHARM, MAGNET_CHARM, NIGHT_EYE_CHARM, FEATHER_CHARM,
-			GILL_CHARM, HEARTH_CHARM, LANTERN_CHARM, WISDOM_CHARM, ANGLER_CHARM, SPRINTER_CHARM, ZOOM_CHARM, REMEMBRANCE_CHARM, HAT_CHARM, TOOTHBRUSH_CHARM,
+			GILL_CHARM, HEARTH_CHARM, LANTERN_CHARM, WISDOM_CHARM, ANGLER_CHARM, SPRINTER_CHARM, ZOOM_CHARM, REMEMBRANCE_CHARM, HAT_CHARM, TOOTHBRUSH_CHARM, CROPWHISPERER_CHARM, TRACTOR_CHARM,
 			BASIC_MINING_CHARM, SUPER_MINING_CHARM, BASIC_LUCK_CHARM, SUPER_LUCK_CHARM,
 			BASIC_STRENGTH_CHARM, SUPER_STRENGTH_CHARM,
 			BASIC_RESISTANCE_CHARM, SUPER_RESISTANCE_CHARM, BASIC_HEALTH_CHARM, SUPER_HEALTH_CHARM,
@@ -313,7 +320,8 @@ public final class ModItems {
 			Map.entry(ENDER_CHEST_CHARM, Items.OPEN_EYEBLOSSOM), Map.entry(BASIC_SATCHEL_CHARM, Items.SUNFLOWER),
 			Map.entry(SHROUD_CHARM, Items.WITHER_ROSE), Map.entry(KEEPSAKE_CHARM, Items.PEONY),
 			Map.entry(SATIETY_CHARM, Items.ROSE_BUSH), Map.entry(SUPER_SATCHEL_CHARM, Items.LILAC),
-			Map.entry(SUPER_MAP_CHARM, Items.PITCHER_PLANT))
+			Map.entry(SUPER_MAP_CHARM, Items.PITCHER_PLANT), Map.entry(CROPWHISPERER_CHARM, Items.CACTUS_FLOWER),
+			Map.entry(TRACTOR_CHARM, Items.WILDFLOWERS))
 			.collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
 
 	private ModItems() {
