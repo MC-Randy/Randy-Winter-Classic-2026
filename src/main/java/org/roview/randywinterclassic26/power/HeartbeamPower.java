@@ -40,6 +40,9 @@ import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
@@ -56,6 +59,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.roview.randywinterclassic26.RandyWinterClassic26;
 import org.roview.randywinterclassic26.charm.Charm;
 import org.roview.randywinterclassic26.item.ModItems;
+import org.roview.randywinterclassic26.network.BeamPathPayload;
 import org.roview.randywinterclassic26.network.BeamPayload;
 import org.roview.randywinterclassic26.network.FireBeamPayload;
 
@@ -74,6 +78,10 @@ public final class HeartbeamPower {
 	/** A reflected beam has to come this much closer to hit its own shooter. */
 	private static final double SELF_RADIUS = 0.25;
 	public static final int MAX_BOUNCES = 5;
+	/** Stops two portals facing each other from going on for ever. */
+	public static final int MAX_PASSES = 16;
+	/** Players this close to any part of a beam are shown it. */
+	private static final double VIEW_DISTANCE = 192.0;
 	/** The beam starts this far in front of the chest. */
 	private static final double CHEST_OFFSET = 0.45;
 	/** The tunnel reaches this many blocks out from the beam's centre block: 1 is 3x3. */
@@ -97,12 +105,15 @@ public final class HeartbeamPower {
 	/** A beam in progress. Each entity is struck once per shot, so whatever saves it isn't immediately overrun. */
 	private static final class Shot {
 		int ticks;
+		/** The dimension it was fired in. */
+		final ResourceKey<Level> dimension;
 		/** Where the shooter was looking when they fired. */
 		final float yRot;
 		final float xRot;
 		final Set<UUID> struck = new HashSet<>();
 
-		Shot(float yRot, float xRot) {
+		Shot(ResourceKey<Level> dimension, float yRot, float xRot) {
+			this.dimension = dimension;
 			this.yRot = yRot;
 			this.xRot = xRot;
 		}
@@ -117,6 +128,7 @@ public final class HeartbeamPower {
 	public static void init() {
 		PayloadTypeRegistry.serverboundPlay().register(FireBeamPayload.TYPE, FireBeamPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(BeamPayload.TYPE, BeamPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(BeamPathPayload.TYPE, BeamPathPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(FireBeamPayload.TYPE, (payload, context) -> fire(context.player()));
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -139,11 +151,14 @@ public final class HeartbeamPower {
 	}
 
 	/** One straight stretch of a beam. */
-	public record Leg(Vec3 from, Vec3 to) {
+	public record Leg(ResourceKey<Level> dimension, Vec3 from, Vec3 to) {
 	}
 
-	/** Where a stretch ran into something: a mirror that turns it, or something that ends it. */
-	private record Stop(BlockHitResult hit, boolean mirror) {
+	/** Where a stretch ran into something: a mirror or a portal that sends it on, or something that ends it. */
+	private record Stop(BlockHitResult hit, boolean mirror, PortalPower.@Nullable Passage passage) {
+		boolean turns() {
+			return this.mirror || this.passage != null;
+		}
 	}
 
 	/** Obsidian and crying obsidian turn the beam, and it never breaks them. */
@@ -152,61 +167,152 @@ public final class HeartbeamPower {
 	}
 
 	/**
-	 * The beam's whole course: RANGE blocks in total, turning off obsidian at most MAX_BOUNCES times. A destroying beam
-	 * is otherwise only stopped by unbreakable blocks; one that doesn't destroy stops at the first solid block past the
-	 * {@link #PIERCED_BLOCKS} it goes through. Same math on client and server.
+	 * The beam's whole course: RANGE blocks in total, turning off obsidian at most MAX_BOUNCES times and passing
+	 * through linked portals (into any dimension) at most MAX_PASSES times. A destroying beam is otherwise only stopped
+	 * by unbreakable blocks; one that doesn't destroy stops at the first solid block past the {@link #PIERCED_BLOCKS} it
+	 * goes through. Only the server knows the portals, so clients are sent the result.
 	 */
-	public static List<Leg> path(Player player, Vec3 origin, Vec3 look, boolean destroys) {
+	public static List<Leg> path(ServerPlayer player, Vec3 origin, Vec3 look, boolean destroys) {
 		List<Leg> legs = new ArrayList<>();
+		ServerLevel level = player.level();
 		Vec3 from = origin;
 		Vec3 direction = look.normalize();
 		// Pressed against a wall, the beam's start is already inside it: find that wall from the chest itself.
 		Vec3 chest = origin.subtract(look.scale(CHEST_OFFSET));
-		Stop near = trace(player, chest, origin, destroys, new int[] {PIERCED_BLOCKS});
-		if (near != null && near.mirror) {
+		Stop near = trace(level, player, chest, origin, destroys, new int[] {PIERCED_BLOCKS});
+		if (near != null && near.turns()) {
 			from = chest;
 		}
 		int[] passed = {0};
 		double left = RANGE;
-		for (int bounces = 0; left > 0; bounces++) {
+		int bounces = 0;
+		int passes = 0;
+		while (left > 0) {
 			Vec3 target = from.add(direction.scale(left));
-			Stop stop = trace(player, from, target, destroys, passed);
+			Stop stop = trace(level, player, from, target, destroys, passed);
 			if (stop == null) {
-				legs.add(new Leg(from, target));
+				legs.add(new Leg(level.dimension(), from, target));
 				break;
 			}
 			Vec3 point = stop.hit.getLocation();
-			legs.add(new Leg(from, point));
-			if (!stop.mirror || stop.hit.isInside() || bounces >= MAX_BOUNCES) {
+			legs.add(new Leg(level.dimension(), from, point));
+			left -= from.distanceTo(point);
+			if (stop.passage != null && passes++ < MAX_PASSES) {
+				PortalPower.Passage passage = stop.passage;
+				from = passage.exit(point);
+				direction = PortalPower.turn(direction, passage.in().face(), passage.out().face());
+				level = passage.target();
+			} else if (stop.mirror && !stop.hit.isInside() && bounces++ < MAX_BOUNCES) {
+				Direction face = stop.hit.getDirection();
+				direction = switch (face.getAxis()) {
+					case X -> direction.multiply(-1, 1, 1);
+					case Y -> direction.multiply(1, -1, 1);
+					case Z -> direction.multiply(1, 1, -1);
+				};
+				// Just off the surface, or the next stretch would hit the same block again.
+				from = point.add(face.getStepX() * 0.001, face.getStepY() * 0.001, face.getStepZ() * 0.001);
+			} else {
 				break;
 			}
-			left -= from.distanceTo(point);
-			Direction face = stop.hit.getDirection();
-			direction = switch (face.getAxis()) {
-				case X -> direction.multiply(-1, 1, 1);
-				case Y -> direction.multiply(1, -1, 1);
-				case Z -> direction.multiply(1, 1, -1);
-			};
-			// Just off the surface, or the next stretch would hit the same block again.
-			from = point.add(face.getStepX() * 0.001, face.getStepY() * 0.001, face.getStepZ() * 0.001);
 		}
 		return legs;
 	}
 
-	private static Stop trace(Player player, Vec3 from, Vec3 to, boolean destroys, int[] passed) {
-		return BlockGetter.traverseBlocks(from, to, player, (context, pos) -> {
-			BlockState state = context.level().getBlockState(pos);
-			VoxelShape shape = state.getCollisionShape(context.level(), pos, CollisionContext.of(context));
+	private static Stop trace(ServerLevel level, ServerPlayer player, Vec3 from, Vec3 to, boolean destroys, int[] passed) {
+		return BlockGetter.traverseBlocks(from, to, level, (world, pos) -> {
+			BlockState state = world.getBlockState(pos);
+			VoxelShape shape = state.getCollisionShape(world, pos, CollisionContext.of(player));
 			BlockHitResult hit = shape.clip(from, to, pos);
 			if (hit == null) {
 				return null;
 			}
-			if (reflects(state)) {
-				return new Stop(hit, true);
+			if (!hit.isInside()) {
+				hit = exposed(world, hit, to.subtract(from));
 			}
-			boolean stops = destroys ? state.getDestroySpeed(context.level(), pos) < 0 : ++passed[0] > PIERCED_BLOCKS;
-			return stops ? new Stop(hit, false) : null;
-		}, context -> null);
+			// A portal comes first: it may well be on obsidian.
+			PortalPower.Passage passage = hit.isInside() ? null : PortalPower.passage(world, pos, hit.getDirection());
+			if (passage != null) {
+				return new Stop(hit, false, passage);
+			}
+			if (reflects(state)) {
+				return new Stop(hit, true, null);
+			}
+			boolean stops = destroys ? state.getDestroySpeed(world, pos) < 0 : ++passed[0] > PIERCED_BLOCKS;
+			return stops ? new Stop(hit, false, null) : null;
+		}, world -> null);
+	}
+
+	/**
+	 * A ray landing exactly on the seam between two blocks can be told it struck the side they share. No light reaches
+	 * that side, so take the open face the ray also arrived at, or it would bounce the wrong way.
+	 */
+	private static BlockHitResult exposed(ServerLevel level, BlockHitResult hit, Vec3 direction) {
+		BlockPos pos = hit.getBlockPos();
+		if (!covered(level, pos, hit.getDirection())) {
+			return hit;
+		}
+		Vec3 point = hit.getLocation();
+		for (Direction face : Direction.values()) {
+			Direction.Axis axis = face.getAxis();
+			double plane = pos.get(axis) + (face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0);
+			if (direction.get(axis) * face.getAxisDirection().getStep() < 0.0 && Math.abs(point.get(axis) - plane) < 1.0E-6
+					&& !covered(level, pos, face)) {
+				return new BlockHitResult(point, face, pos, false);
+			}
+		}
+		return hit;
+	}
+
+	private static boolean covered(ServerLevel level, BlockPos pos, Direction face) {
+		BlockPos next = pos.relative(face);
+		return level.getBlockState(next).isCollisionShapeFullBlock(level, next);
+	}
+
+	/** Loads what the beam will cross, or creatures at a far exit wouldn't be there to be hit. */
+	private static void load(MinecraftServer server, List<Leg> legs) {
+		for (Leg leg : legs) {
+			ServerLevel level = server.getLevel(leg.dimension());
+			Vec3 delta = leg.to().subtract(leg.from());
+			int steps = (int) Math.ceil(delta.length() / 8.0);
+			for (int i = 0; i <= steps; i++) {
+				BlockPos pos = BlockPos.containing(leg.from().add(delta.scale(steps == 0 ? 0.0 : (double) i / steps)));
+				level.getChunkSource().addTicketWithRadius(TicketType.PORTAL, ChunkPos.containing(pos), 1);
+			}
+		}
+	}
+
+	/** Sends the course to the shooter and to everyone near any of it, to be drawn. */
+	private static void show(ServerPlayer shooter, List<Leg> legs) {
+		BeamPathPayload payload = new BeamPathPayload(shooter.getId(), legs);
+		for (ServerPlayer watcher : shooter.level().getServer().getPlayerList().getPlayers()) {
+			if (watcher == shooter || sees(watcher, legs)) {
+				ServerPlayNetworking.send(watcher, payload);
+			}
+		}
+	}
+
+	/** Whether any stretch passes near enough to this player to be seen. */
+	public static boolean sees(ServerPlayer player, List<Leg> legs) {
+		Vec3 eye = player.getEyePosition();
+		return legs.stream().anyMatch(leg -> {
+			if (!leg.dimension().equals(player.level().dimension())) {
+				return false;
+			}
+			Vec3 delta = leg.to().subtract(leg.from());
+			double along = delta.lengthSqr() < 1.0E-8 ? 0.0 : Math.clamp(eye.subtract(leg.from()).dot(delta) / delta.lengthSqr(), 0.0, 1.0);
+			return leg.from().add(delta.scale(along)).distanceTo(eye) < VIEW_DISTANCE;
+		});
+	}
+
+	public static boolean firing(ServerPlayer player) {
+		return ACTIVE.containsKey(player);
+	}
+
+	/** Ends a shot early (the shooter went through a portal). */
+	static void interrupt(ServerPlayer player) {
+		if (ACTIVE.containsKey(player)) {
+			stop(player);
+		}
 	}
 
 	/** Start the beam if the player can fire it now. Returns whether it started. */
@@ -215,10 +321,10 @@ public final class HeartbeamPower {
 				|| Cooldowns.remainingTicks(player, Cooldowns.HEARTBEAM) > 0) {
 			return false;
 		}
-		Shot shot = new Shot(player.getViewYRot(1.0F), player.getViewXRot(1.0F));
+		Shot shot = new Shot(player.level().dimension(), player.getViewYRot(1.0F), player.getViewXRot(1.0F));
 		ACTIVE.put(player, shot);
 		Cooldowns.start(player, ModItems.HEARTBEAM_CHARM, Cooldowns.HEARTBEAM, COOLDOWN_TICKS);
-		BeamPayload payload = new BeamPayload(player.getId(), destroys(player), shot.yRot, shot.xRot);
+		BeamPayload payload = new BeamPayload(player.getId(), shot.yRot, shot.xRot);
 		ServerPlayNetworking.send(player, payload);
 		for (ServerPlayer watcher : PlayerLookup.tracking(player)) {
 			if (watcher != player) {
@@ -232,7 +338,7 @@ public final class HeartbeamPower {
 	private static void tick(ServerPlayer player, Shot shot) {
 		ServerLevel level = player.level();
 		int ticks = shot.ticks++;
-		boolean done = ticks >= CHARGE_TICKS + FIRE_TICKS || !player.isAlive() || !Charm.isWearing(player, ModItems.HEARTBEAM_CHARM);
+		boolean done = ticks >= CHARGE_TICKS + FIRE_TICKS || !player.isAlive() || !level.dimension().equals(shot.dimension) || !Charm.isWearing(player, ModItems.HEARTBEAM_CHARM);
 		if (done) {
 			stop(player);
 			return;
@@ -240,7 +346,11 @@ public final class HeartbeamPower {
 		if (ticks == CHARGE_TICKS) {
 			level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.2F, 1.5F);
 		}
+		Vec3 look = Vec3.directionFromRotation(shot.xRot, shot.yRot);
 		if (ticks < CHARGE_TICKS) {
+			if (ticks % 5 == 0) {
+				load(level.getServer(), path(player, origin(player, 1.0F, look), look, destroys(player)));
+			}
 			// A whine that climbs as the shot gathers.
 			if (ticks % 4 == 0) {
 				float along = ticks / (float) CHARGE_TICKS;
@@ -248,16 +358,17 @@ public final class HeartbeamPower {
 			}
 			return;
 		}
-		Vec3 look = Vec3.directionFromRotation(shot.xRot, shot.yRot);
 		if (ticks == CHARGE_TICKS) {
 			recoil(player, look);
 		}
 
 		boolean destroys = destroys(player);
 		List<Leg> legs = path(player, origin(player, 1.0F, look), look, destroys);
+		load(level.getServer(), legs);
+		show(player, legs);
 		for (int i = 0; i < legs.size(); i++) {
-			// Only a reflected stretch can come back at the shooter.
-			sweep(level, player, shot, legs.get(i), destroys, i > 0);
+			// Only a turned stretch can come back at the shooter.
+			sweep(level.getServer().getLevel(legs.get(i).dimension()), player, shot, legs.get(i), destroys, i > 0);
 		}
 	}
 
@@ -266,7 +377,7 @@ public final class HeartbeamPower {
 		Vec3 from = leg.from();
 		Vec3 to = leg.to();
 		if (destroys) {
-			carve(level, player, from, to);
+			carve(level, player, from, to, PortalPower.linkedWalls(level));
 		}
 		Vec3 direction = to.subtract(from).normalize();
 		AABB area = new AABB(from, to).inflate(RADIUS);
@@ -332,7 +443,7 @@ public final class HeartbeamPower {
 	}
 
 	/** Erases every breakable block and fluid around the beam's line. Blocks drop what they would (containers spill). */
-	private static void carve(ServerLevel level, ServerPlayer player, Vec3 from, Vec3 to) {
+	private static void carve(ServerLevel level, ServerPlayer player, Vec3 from, Vec3 to, Set<BlockPos> spared) {
 		Vec3 delta = to.subtract(from);
 		Direction.Axis along = Direction.getApproximateNearest(delta).getAxis();
 		Set<BlockPos> tunnel = new LinkedHashSet<>();
@@ -351,7 +462,7 @@ public final class HeartbeamPower {
 		}
 		for (BlockPos pos : tunnel) {
 			BlockState state = level.getBlockState(pos);
-			if (!state.isAir() && !reflects(state) && state.getDestroySpeed(level, pos) >= 0 && level.mayInteract(player, pos)) {
+			if (!state.isAir() && !reflects(state) && !spared.contains(pos) && state.getDestroySpeed(level, pos) >= 0 && level.mayInteract(player, pos)) {
 				ViltrumiteFlight.breakDropping(level, player, pos.immutable(), state, Blocks.AIR.defaultBlockState());
 			}
 		}
@@ -359,6 +470,8 @@ public final class HeartbeamPower {
 
 	private static void stop(ServerPlayer player) {
 		ACTIVE.remove(player);
+		// Lets the shooter's client move again, if the shot ended early.
+		ServerPlayNetworking.send(player, new BeamPathPayload(player.getId(), List.of()));
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.0F, 1.6F);
 	}
 }

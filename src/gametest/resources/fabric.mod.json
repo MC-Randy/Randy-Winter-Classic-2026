@@ -23,6 +23,7 @@
 			"org.roview.randywinterclassic26.test.MovementTests",
 			"org.roview.randywinterclassic26.test.ProjectileTests",
       "org.roview.randywinterclassic26.test.OneShotTests",
+      "org.roview.randywinterclassic26.test.PortalBeamTests",
       "org.roview.randywinterclassic26.test.FarmingTests",
       "org.roview.randywinterclassic26.test.BossTests",
       "org.roview.randywinterclassic26.test.KeepsakeTests",
@@ -51,7 +52,8 @@
 			"org.roview.randywinterclassic26.test.client.CharmsClientTest",
 			"org.roview.randywinterclassic26.test.client.CharmsUiClientTest",
 			"org.roview.randywinterclassic26.test.client.DedicatedServerClientTest",
-			"org.roview.randywinterclassic26.test.client.LatestFeaturesClientTest"
+			"org.roview.randywinterclassic26.test.client.LatestFeaturesClientTest",
+			"org.roview.randywinterclassic26.test.client.OneShotPortalClientTest"
 		]
 	},
 	"depends": {

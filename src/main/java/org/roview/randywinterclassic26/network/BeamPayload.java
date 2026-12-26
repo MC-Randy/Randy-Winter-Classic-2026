@@ -8,12 +8,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import org.roview.randywinterclassic26.RandyWinterClassic26;
 
 /** Server to clients: entity {@code entityId} started a One Shot beam (charge, then fire).
- * Clients draw it themselves; {@code destroys} tells them what stops it, and the angles are where it was aimed. */
-public record BeamPayload(int entityId, boolean destroys, float yRot, float xRot) implements CustomPacketPayload {
+ * Clients draw the charge themselves from where it was aimed; the beam's course follows in {@link BeamPathPayload}. */
+public record BeamPayload(int entityId, float yRot, float xRot) implements CustomPacketPayload {
 	public static final Type<BeamPayload> TYPE = new Type<>(RandyWinterClassic26.id("beam"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, BeamPayload> CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, BeamPayload::entityId,
-			ByteBufCodecs.BOOL, BeamPayload::destroys,
 			ByteBufCodecs.FLOAT, BeamPayload::yRot,
 			ByteBufCodecs.FLOAT, BeamPayload::xRot,
 			BeamPayload::new);

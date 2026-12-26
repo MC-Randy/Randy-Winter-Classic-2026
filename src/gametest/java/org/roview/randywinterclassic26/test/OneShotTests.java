@@ -111,6 +111,28 @@ public class OneShotTests {
 		});
 	}
 
+	@GameTest(environment = "randywinterclassic26-test:alone_one_shot_seams")
+	public void landingOnTheSeamBetweenTwoMirrorsStillBouncesOffTheFront(GameTestHelper helper) {
+		ServerPlayer player = shooter(helper);
+		for (int x = 1; x <= 7; x++) {
+			for (int y = 1; y <= 4; y++) {
+				helper.setBlock(x, y, 6, Blocks.OBSIDIAN);
+			}
+		}
+		// Shots at exactly 45 degrees from starts that put the hit on, and right beside, the joins between blocks.
+		Vec3 look = new Vec3(1.0, 0.0, 1.0).normalize();
+		for (double x = 1.0; x <= 4.0; x += 1.0) {
+			for (double nudge : new double[] {-1.0E-9, 0.0, 1.0E-9}) {
+				Vec3 from = Vec3.atLowerCornerOf(helper.absolutePos(BlockPos.ZERO)).add(x + nudge, 2.1, 4.0);
+				var legs = HeartbeamPower.path(player, from, look, true);
+				var bounced = legs.get(1);
+				helper.assertTrue(bounced.to().x > bounced.from().x + 0.5 && bounced.to().z < bounced.from().z - 0.5,
+						"from x=" + x + " + " + nudge + " it went " + bounced.to().subtract(bounced.from()));
+			}
+		}
+		done(helper, player);
+	}
+
 	@GameTest(environment = "randywinterclassic26-test:alone_one_shot_comes_back", maxTicks = 80)
 	public void aHeadOnShotComesBackEvenThroughTeamRules(GameTestHelper helper) {
 		ServerPlayer player = shooter(helper);

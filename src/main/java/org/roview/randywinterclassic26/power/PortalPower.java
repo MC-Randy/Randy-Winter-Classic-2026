@@ -228,6 +228,61 @@ public final class PortalPower {
 		return true;
 	}
 
+	// ---- Light through portals (One Shot)
+
+	/** A portal with a partner to come out of. */
+	record Passage(Portal in, Portal out, ServerLevel target) {
+		/** Where a ray that struck the entry's wall comes out: the same spot on the exit, turned with it. */
+		Vec3 exit(Vec3 struck) {
+			Vec3 offset = turn(struck.subtract(this.in.centre().subtract(this.in.face().getUnitVec3().scale(0.5))), this.in.face(), this.out.face());
+			Direction.Axis normal = this.out.face().getAxis();
+			double up = this.out.height() / 2.0 - 0.01;
+			Vec3 within = new Vec3(normal == Direction.Axis.X ? 0.0 : Math.clamp(offset.x, -0.49, 0.49),
+					normal == Direction.Axis.Y ? 0.0 : Math.clamp(offset.y, -up, up),
+					normal == Direction.Axis.Z ? 0.0 : Math.clamp(offset.z, -0.49, 0.49));
+			// Just off the exit's wall.
+			return this.out.centre().subtract(this.out.face().getUnitVec3().scale(0.499)).add(within);
+		}
+	}
+
+	/** The way through, if this face of this block holds anyone's portal and its partner still stands. */
+	static @Nullable Passage passage(ServerLevel level, BlockPos pos, Direction face) {
+		for (Portal[] pair : data(level.getServer()).portals.values()) {
+			for (int colour = 0; colour < 2; colour++) {
+				Portal in = pair[colour];
+				Portal out = pair[1 - colour];
+				if (in == null || out == null || in.face() != face || !in.dimension().equals(level.dimension())
+						|| !in.wall().contains(pos) || !valid(level, in)) {
+					continue;
+				}
+				ServerLevel target = level.getServer().getLevel(out.dimension());
+				if (target != null) {
+					target.getChunkAt(out.first());
+					if (valid(target, out)) {
+						return new Passage(in, out, target);
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	/** Every block in this level holding a portal that leads somewhere. */
+	static Set<BlockPos> linkedWalls(ServerLevel level) {
+		Set<BlockPos> walls = new HashSet<>();
+		for (Portal[] pair : data(level.getServer()).portals.values()) {
+			if (pair[0] == null || pair[1] == null) {
+				continue;
+			}
+			for (Portal portal : pair) {
+				if (portal.dimension().equals(level.dimension())) {
+					walls.addAll(portal.wall());
+				}
+			}
+		}
+		return walls;
+	}
+
 	// ---- Travelling
 
 	private static void tick(MinecraftServer server) {
@@ -335,6 +390,10 @@ public final class PortalPower {
 			default -> besideWall(target, entity, to);
 		};
 		target.playSound(null, spot.x, spot.y, spot.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.5F, 1.2F);
+		if (entity instanceof ServerPlayer player) {
+			// A shot in progress can't be carried through: its aim belongs to where it was fired.
+			HeartbeamPower.interrupt(player);
+		}
 		// The ticket keeps the destination ticking, so a mob or item sent far away doesn't freeze there.
 		entity.teleport(new TeleportTransition(target, spot, out, yaw, pitch, TeleportTransition.PLACE_PORTAL_TICKET));
 		if (entity instanceof ServerPlayer player) {
@@ -366,10 +425,11 @@ public final class PortalPower {
 	public static Vec3 turn(Vec3 v, Direction entry, Direction exit) {
 		Vec3 from = entry.getUnitVec3().scale(-1.0);
 		Vec3 to = exit.getUnitVec3();
-		if (from.equals(to)) {
+		// Compare directions, not vectors: a negated vector holds -0.0, which Vec3.equals tells apart from 0.0.
+		if (exit == entry.getOpposite()) {
 			return v;
 		}
-		if (from.equals(to.scale(-1.0))) {
+		if (exit == entry) {
 			// Straight back: half a turn about an axis across the line.
 			Vec3 axis = entry.getAxis() == Direction.Axis.Y ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 1.0, 0.0);
 			return axis.scale(2.0 * axis.dot(v)).subtract(v);

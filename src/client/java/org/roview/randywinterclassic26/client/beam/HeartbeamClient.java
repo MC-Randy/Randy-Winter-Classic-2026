@@ -24,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
 import org.roview.randywinterclassic26.client.CharmKeys;
 import org.roview.randywinterclassic26.charm.Charm;
 import org.roview.randywinterclassic26.item.ModItems;
+import org.roview.randywinterclassic26.network.BeamPathPayload;
 import org.roview.randywinterclassic26.network.BeamPayload;
 import org.roview.randywinterclassic26.network.FireBeamPayload;
 import org.roview.randywinterclassic26.power.HeartbeamPower;
@@ -69,6 +70,7 @@ public final class HeartbeamClient {
 				}
 			}
 		});
+		ClientPlayNetworking.registerGlobalReceiver(BeamPathPayload.TYPE, (payload, context) -> draw(context.client(), payload));
 		ClientTickEvents.END_CLIENT_TICK.register(HeartbeamClient::tick);
 	}
 
@@ -109,6 +111,62 @@ public final class HeartbeamClient {
 		}
 	}
 
+	/** The course last drawn, for tests. */
+	private static List<HeartbeamPower.Leg> drawn = List.of();
+
+	public static List<HeartbeamPower.Leg> drawn() {
+		return drawn;
+	}
+
+	/** One tick of a beam: the stretches of it that are in this dimension. */
+	private static void draw(Minecraft client, BeamPathPayload payload) {
+		ClientLevel level = client.level;
+		if (payload.legs().isEmpty()) {
+			BEAMS.remove(payload.shooterId());
+			return;
+		}
+		if (level == null) {
+			return;
+		}
+		drawn = payload.legs();
+		RandomSource random = level.getRandom();
+		Entity camera = client.getCameraEntity();
+		boolean ownView = camera != null && camera.getId() == payload.shooterId() && client.options.getCameraType().isFirstPerson();
+		List<HeartbeamPower.Leg> legs = payload.legs();
+		for (int i = 0; i < legs.size(); i++) {
+			HeartbeamPower.Leg leg = legs.get(i);
+			if (!leg.dimension().equals(level.dimension())) {
+				continue;
+			}
+			Vec3 point = leg.from();
+			Vec3 delta = leg.to().subtract(point);
+			double length = delta.length();
+			Vec3 step = delta.normalize().scale(STEP);
+			double start = ownView && i == 0 ? FIRST_PERSON_GAP : 0.0;
+			for (double d = 0; d < length; d += STEP, point = point.add(step)) {
+				if (d < start) {
+					continue;
+				}
+				level.addParticle(CORE, true, false, point.x, point.y, point.z, 0, 0, 0);
+				if (random.nextInt(3) == 0) {
+					level.addParticle(GLOW, true, false, point.x + random.nextGaussian() * 0.2, point.y + random.nextGaussian() * 0.2,
+							point.z + random.nextGaussian() * 0.2, 0, 0, 0);
+				}
+			}
+			Vec3 end = leg.to();
+			if (i < legs.size() - 1) {
+				// A spark where it glances off obsidian or goes into a portal.
+				level.addParticle(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFF80FF), true, false, end.x, end.y, end.z, 0, 0, 0);
+			} else {
+				// Impact flare.
+				level.addParticle(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFF3030), true, false, end.x, end.y, end.z, 0, 0, 0);
+				for (int puff = 0; puff < 3; puff++) {
+					level.addParticle(ParticleTypes.SMOKE, end.x, end.y, end.z, random.nextGaussian() * 0.05, 0.05, random.nextGaussian() * 0.05);
+				}
+			}
+		}
+	}
+
 	private static void tick(Minecraft client) {
 		while (fireKey.consumeClick()) {
 			if (client.player != null && client.gui.screen() == null && Charm.isWearing(client.player, ModItems.HEARTBEAM_CHARM)
@@ -123,7 +181,6 @@ public final class HeartbeamClient {
 			}
 			return;
 		}
-		RandomSource random = level.getRandom();
 		Iterator<Beam> it = BEAMS.values().iterator();
 		while (it.hasNext()) {
 			Beam beam = it.next();
@@ -137,43 +194,15 @@ public final class HeartbeamClient {
 				// A vehicle can still turn its rider.
 				aim(client.player, beam.shot);
 			}
+			if (ticks >= HeartbeamPower.CHARGE_TICKS) {
+				// The server sends the beam's course each tick (draw).
+				continue;
+			}
 			Vec3 look = Vec3.directionFromRotation(beam.shot.xRot(), beam.shot.yRot());
 			Vec3 from = HeartbeamPower.origin(player, 1.0F, look);
 			boolean ownView = player == client.getCameraEntity() && client.options.getCameraType().isFirstPerson();
-			if (ticks < HeartbeamPower.CHARGE_TICKS) {
-				// In your own first-person view it gathers at a point ahead of you, not against the camera.
-				charge(level, ownView ? from.add(look.scale(FIRST_PERSON_GAP)) : from, look, ticks / (float) HeartbeamPower.CHARGE_TICKS);
-				continue;
-			}
-			List<HeartbeamPower.Leg> legs = HeartbeamPower.path(player, from, look, beam.shot.destroys());
-			for (int leg = 0; leg < legs.size(); leg++) {
-				Vec3 end = legs.get(leg).to();
-				Vec3 point = legs.get(leg).from();
-				Vec3 delta = end.subtract(point);
-				double length = delta.length();
-				Vec3 step = delta.normalize().scale(STEP);
-				double start = ownView && leg == 0 ? FIRST_PERSON_GAP : 0.0;
-				for (double d = 0; d < length; d += STEP, point = point.add(step)) {
-					if (d < start) {
-						continue;
-					}
-					level.addParticle(CORE, true, false, point.x, point.y, point.z, 0, 0, 0);
-					if (random.nextInt(3) == 0) {
-						level.addParticle(GLOW, true, false, point.x + random.nextGaussian() * 0.2, point.y + random.nextGaussian() * 0.2,
-								point.z + random.nextGaussian() * 0.2, 0, 0, 0);
-					}
-				}
-				if (leg < legs.size() - 1) {
-					// A spark where it glances off the obsidian.
-					level.addParticle(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFF80FF), true, false, end.x, end.y, end.z, 0, 0, 0);
-				}
-			}
-			Vec3 to = legs.getLast().to();
-			// Impact flare.
-			level.addParticle(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFF3030), true, false, to.x, to.y, to.z, 0, 0, 0);
-			for (int i = 0; i < 3; i++) {
-				level.addParticle(ParticleTypes.SMOKE, to.x, to.y, to.z, random.nextGaussian() * 0.05, 0.05, random.nextGaussian() * 0.05);
-			}
+			// In your own first-person view it gathers at a point ahead of you, not against the camera.
+			charge(level, ownView ? from.add(look.scale(FIRST_PERSON_GAP)) : from, look, ticks / (float) HeartbeamPower.CHARGE_TICKS);
 		}
 	}
 }
