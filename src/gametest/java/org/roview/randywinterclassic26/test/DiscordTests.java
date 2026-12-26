@@ -71,11 +71,11 @@ public class DiscordTests {
 			Charm.learn(player, ModItems.MAGNET_CHARM);
 			Charm.purify(player, ModItems.MAGNET_CHARM);
 			got = texts(sent, name);
-			helper.assertTrue(got.size() == 1 && got.get(0).contains("Magnet") && got.get(0).contains("(1/23)"), "a Pure charm is announced: " + got);
+			helper.assertTrue(got.size() == 1 && got.get(0).contains("Magnet") && got.get(0).contains("(1/22)"), "a Pure charm is announced: " + got);
 			Charm.learn(player, ModItems.FEATHER_CHARM);
 			Charm.purify(player, ModItems.FEATHER_CHARM);
 			got = texts(sent, name);
-			helper.assertTrue(got.size() == 2 && got.get(1).contains("Feather") && got.get(1).contains("(2/23)"), "so is the next: " + got);
+			helper.assertTrue(got.size() == 2 && got.get(1).contains("Feather") && got.get(1).contains("(2/22)"), "so is the next: " + got);
 
 			sent.clear();
 			for (var fragment : ShrimpFragments.ALL) {

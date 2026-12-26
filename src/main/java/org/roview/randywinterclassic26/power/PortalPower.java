@@ -292,7 +292,7 @@ public final class PortalPower {
 		// through both, and only living, online owners are checked.
 		if (saved.portals.keySet().removeIf(id -> {
 			ServerPlayer owner = server.getPlayerList().getPlayer(id);
-			return owner != null && owner.isAlive() && !Charm.isWearing(owner, ModItems.PORTAL_CHARM);
+			return owner != null && owner.isAlive() && !Charm.isEquipped(owner, ModItems.PORTAL_CHARM);
 		})) {
 			saved.setDirty();
 		}

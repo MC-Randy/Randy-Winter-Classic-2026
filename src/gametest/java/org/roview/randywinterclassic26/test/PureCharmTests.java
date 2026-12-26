@@ -40,16 +40,16 @@ public class PureCharmTests {
 	}
 
 	@GameTest
-	public void exactlyTheTwentyThreeQualifyingCharmsHaveADistinctFlowerRecipe(GameTestHelper helper) {
+	public void exactlyTheTwentyTwoQualifyingCharmsHaveADistinctFlowerRecipe(GameTestHelper helper) {
 		List<Item> expected = List.of(ModItems.QUIVER_CHARM, ModItems.MAGNET_CHARM, ModItems.NIGHT_EYE_CHARM, ModItems.FEATHER_CHARM,
 				ModItems.GILL_CHARM, ModItems.HEARTH_CHARM, ModItems.LANTERN_CHARM, ModItems.WISDOM_CHARM, ModItems.ANGLER_CHARM,
 				ModItems.SPRINTER_CHARM, ModItems.ZOOM_CHARM, ModItems.REMEMBRANCE_CHARM, ModItems.HAT_CHARM, ModItems.BASIC_MAP_CHARM,
-				ModItems.ENDER_CHEST_CHARM, ModItems.BASIC_SATCHEL_CHARM, ModItems.SHROUD_CHARM, ModItems.KEEPSAKE_CHARM,
+				ModItems.ENDER_CHEST_CHARM, ModItems.BASIC_SATCHEL_CHARM, ModItems.SHROUD_CHARM,
 				ModItems.SATIETY_CHARM, ModItems.SUPER_SATCHEL_CHARM, ModItems.SUPER_MAP_CHARM, ModItems.CROPWHISPERER_CHARM, ModItems.TRACTOR_CHARM);
 		helper.assertValueEqual(ModItems.PURE_FLOWERS.keySet(), Set.copyOf(expected), "qualifying charms");
-		helper.assertValueEqual(new HashSet<>(ModItems.PURE_FLOWERS.values()).size(), 23, "every flower is different");
+		helper.assertValueEqual(new HashSet<>(ModItems.PURE_FLOWERS.values()).size(), 22, "every flower is different");
 		var server = helper.getLevel().getServer();
-		helper.assertValueEqual(CharmRecipe.allPure(server).size(), 23, "pure recipes");
+		helper.assertValueEqual(CharmRecipe.allPure(server).size(), 22, "pure recipes");
 		for (Item charm : expected) {
 			CharmRecipe recipe = CharmRecipe.pureFor(server, charm).orElseThrow();
 			List<Item> cells = recipe.shape().orElseThrow().ingredients().stream()
@@ -280,12 +280,12 @@ public class PureCharmTests {
 	public void pureCharmsAreNeverShownOnTheChest(GameTestHelper helper) {
 		ServerPlayer player = TestSupport.survivalPlayer(helper);
 		player.setAttached(Charm.UNLOCKED_NOTCHES, Charm.NOTCHES);
-		makePure(player, ModItems.KEEPSAKE_CHARM);
-		Charm.equip(player, ModItems.KEEPSAKE_CHARM);
+		makePure(player, ModItems.SHROUD_CHARM);
+		Charm.equip(player, ModItems.SHROUD_CHARM);
 		helper.assertTrue(Charm.displayed(player).isEmpty(), "only a pure charm is worn: nothing on the chest");
 		TestSupport.equip(player, ModItems.GROWTH_CHARM);
 		helper.assertTrue(Charm.displayed(player).is(ModItems.GROWTH_CHARM), "an ordinary Common shows, though the pure Rare is rarer");
-		Charm.unequip(player, ModItems.KEEPSAKE_CHARM);
+		Charm.unequip(player, ModItems.SHROUD_CHARM);
 		helper.assertTrue(Charm.displayed(player).is(ModItems.GROWTH_CHARM), "unchanged when the pure one comes off");
 		TestSupport.remove(player);
 		helper.succeed();
@@ -338,20 +338,15 @@ public class PureCharmTests {
 	}
 
 	@GameTest
-	public void pureKeepsakeStillKeepsTheInventoryOnDeath(GameTestHelper helper) {
-		TestSupport.floor(helper);
-		ServerPlayer player = TestSupport.player(helper, net.minecraft.world.level.GameType.SURVIVAL, new net.minecraft.world.phys.Vec3(3.5, 1, 3.5));
-		makePure(player, ModItems.KEEPSAKE_CHARM);
-		Charm.equip(player, ModItems.KEEPSAKE_CHARM);
-		player.getInventory().add(new ItemStack(Items.DIAMOND, 5));
-		player.kill(helper.getLevel());
-		ServerPlayer again = TestSupport.respawn(player, false, Entity.RemovalReason.KILLED);
-		helper.runAfterDelay(3, () -> {
-			helper.assertValueEqual(again.getInventory().countItem(Items.DIAMOND), 5, "diamonds kept by a pure Keepsake");
-			helper.assertTrue(Charm.isWearing(again, ModItems.KEEPSAKE_CHARM) && Charm.isPure(again, ModItems.KEEPSAKE_CHARM), "still worn and pure");
-			TestSupport.remove(again);
-			helper.succeed();
-		});
+	public void aKeepsakeSavedAsPureIsOrdinaryAgain(GameTestHelper helper) {
+		ServerPlayer player = TestSupport.survivalPlayer(helper);
+		player.setAttached(Charm.UNLOCKED_NOTCHES, Charm.NOTCHES);
+		Charm.learn(player, ModItems.KEEPSAKE_CHARM);
+		player.setAttached(Charm.PURE, java.util.List.of(ModItems.KEEPSAKE_CHARM));
+		helper.assertFalse(Charm.isPure(player, ModItems.KEEPSAKE_CHARM), "still Pure");
+		helper.assertValueEqual(Charm.cost(player, ModItems.KEEPSAKE_CHARM), 3, "notches");
+		TestSupport.remove(player);
+		helper.succeed();
 	}
 
 	@GameTest

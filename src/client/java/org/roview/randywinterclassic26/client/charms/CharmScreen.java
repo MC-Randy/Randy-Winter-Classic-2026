@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 import org.roview.randywinterclassic26.RandyWinterClassic26;
 import org.roview.randywinterclassic26.charm.Charm;
 import org.roview.randywinterclassic26.charm.CharmItem;
+import org.roview.randywinterclassic26.charm.CharmLockout;
 import org.roview.randywinterclassic26.charm.CharmMenu;
 import org.roview.randywinterclassic26.charm.CharmRarity;
 import org.roview.randywinterclassic26.power.CombatLock;
@@ -286,6 +287,9 @@ public class CharmScreen extends AbstractContainerScreen<CharmMenu> {
 		if (Charm.isPure(this.player, charm)) {
 			this.paleWash(graphics, sx, sy);
 		}
+		if (CharmLockout.locked(this.player, charm)) {
+			graphics.fill(sx, sy, sx + 16, sy + 16, 0xB0400000);
+		}
 		// The notch cost, small in the corner.
 		graphics.text(this.font, String.valueOf(Charm.cost(this.player, charm)), sx + 11, sy + 8, 0xFFFFFFFF, true);
 	}
@@ -497,14 +501,18 @@ public class CharmScreen extends AbstractContainerScreen<CharmMenu> {
 		if (locked > 0) {
 			return Component.translatable("gui.randywinterclassic26.charm.locked_combat", (locked + 19) / 20).withStyle(ChatFormatting.RED);
 		}
-		if (charm == ModItems.SHRIMP_CHARM && Charm.isWearing(this.player, charm) && ShrimpThrone.bound(this.player)) {
+		int lockout = CharmLockout.remaining(this.player, charm);
+		if (lockout > 0) {
+			return Component.translatable("gui.randywinterclassic26.lockout.left", CharmLockout.time(lockout)).withStyle(ChatFormatting.RED);
+		}
+		if (charm == ModItems.SHRIMP_CHARM && Charm.isEquipped(this.player, charm) && ShrimpThrone.bound(this.player)) {
 			return Component.translatable("gui.randywinterclassic26.throne.bound").withStyle(ChatFormatting.LIGHT_PURPLE);
 		}
 		if (this.wouldCrown(charm)) {
 			return Component.translatable(this.confirmShrimp ? "gui.randywinterclassic26.throne.confirm" : "gui.randywinterclassic26.throne.warn")
 					.withStyle(ChatFormatting.LIGHT_PURPLE);
 		}
-		if (Charm.isWearing(this.player, charm)) {
+		if (Charm.isEquipped(this.player, charm)) {
 			return Component.translatable("gui.randywinterclassic26.charm.click_remove").withStyle(ChatFormatting.YELLOW);
 		}
 		Component reason = Charm.checkEquip(this.player, charm).reason();

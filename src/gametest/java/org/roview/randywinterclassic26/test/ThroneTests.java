@@ -59,10 +59,10 @@ public class ThroneTests {
 			helper.assertFalse(new CharmMenu(0, second.getInventory()).clickMenuButton(second, shrimpButton()), "a second Viltrumite");
 			helper.assertFalse(new CharmMenu(0, first.getInventory()).clickMenuButton(first, shrimpButton()), "took it off");
 			helper.assertTrue(Charm.isWearing(first, ModItems.SHRIMP_CHARM), "still worn");
-			// Pure charms still go on beside it.
+			// No Pure charms beside it.
 			Charm.learn(first, ModItems.MAGNET_CHARM);
 			Charm.purify(first, ModItems.MAGNET_CHARM);
-			helper.assertTrue(Charm.equip(first, ModItems.MAGNET_CHARM) && Charm.toggle(first, ModItems.MAGNET_CHARM), "pure slot unusable");
+			helper.assertValueEqual(Charm.checkEquip(first, ModItems.MAGNET_CHARM), Charm.EquipResult.NO_PURE_WITH_SHRIMP, "pure slot");
 			ServerPlayer again = TestSupport.rejoin(helper, first);
 			helper.runAfterDelay(3, () -> {
 				helper.assertTrue(Charm.isWearing(again, ModItems.SHRIMP_CHARM) && ShrimpThrone.bound(again), "lost on relog");

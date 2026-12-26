@@ -23,6 +23,7 @@
 			"org.roview.randywinterclassic26.test.MovementTests",
 			"org.roview.randywinterclassic26.test.ProjectileTests",
       "org.roview.randywinterclassic26.test.OneShotTests",
+      "org.roview.randywinterclassic26.test.LockoutTests",
       "org.roview.randywinterclassic26.test.PortalBeamTests",
       "org.roview.randywinterclassic26.test.FarmingTests",
       "org.roview.randywinterclassic26.test.BossTests",

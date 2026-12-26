@@ -18,6 +18,7 @@ import net.minecraft.world.level.Level;
 import org.roview.randywinterclassic26.RandyWinterClassic26;
 import org.roview.randywinterclassic26.charm.Charm;
 import org.roview.randywinterclassic26.charm.CharmItem;
+import org.roview.randywinterclassic26.charm.CharmLockout;
 import org.roview.randywinterclassic26.item.ModItems;
 import org.roview.randywinterclassic26.power.DeathGuidePower;
 
@@ -109,6 +110,14 @@ public final class CharmHud {
 			graphics.nextStratum();
 			for (int i = 0; i < charms.size(); i++) {
 				graphics.fill(MARGIN + i * 17, y, MARGIN + i * 17 + 16, y + 16, 0x90F4F8FF);
+			}
+		}
+		// Locked out (Keepsake's price): darkened.
+		LocalPlayer player = Minecraft.getInstance().player;
+		graphics.nextStratum();
+		for (int i = 0; i < charms.size(); i++) {
+			if (CharmLockout.locked(player, charms.get(i))) {
+				graphics.fill(MARGIN + i * 17, y, MARGIN + i * 17 + 16, y + 16, 0xB0400000);
 			}
 		}
 		return y + 18;

@@ -123,6 +123,7 @@ public final class Charm {
 		ShrimpFragments.init();
 		TabCharms.init();
 		ShrimpThrone.init();
+		CharmLockout.init();
 		PayloadTypeRegistry.serverboundPlay().register(OpenCharmsPayload.TYPE, OpenCharmsPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(OpenCharmsPayload.TYPE, (payload, context) -> openMenu(context.player()));
 		ServerTickEvents.END_SERVER_TICK.register(Charm::tick);
@@ -132,6 +133,9 @@ public final class Charm {
 		Identifier afterDataCopy = RandyWinterClassic26.id("after_data_copy");
 		ServerPlayerEvents.AFTER_RESPAWN.addPhaseOrdering(Event.DEFAULT_PHASE, afterDataCopy);
 		ServerPlayerEvents.AFTER_RESPAWN.register(afterDataCopy, (oldPlayer, newPlayer, alive) -> {
+			if (!alive) {
+				CharmLockout.onRespawn(newPlayer);
+			}
 			syncModifiers(newPlayer);
 			if (!alive) {
 				newPlayer.setHealth(newPlayer.getMaxHealth());
@@ -219,7 +223,8 @@ public final class Charm {
 
 	/** Whether the player has made this charm Pure. */
 	public static boolean isPure(Player player, Item item) {
-		return player.getAttachedOrElse(PURE, List.<Item>of()).contains(item);
+		// The Shrimp is made Pure by the server's stage; a charm that can no longer be Pure isn't, whatever was saved.
+		return (isPurifiable(item) || item == ModItems.SHRIMP_CHARM) && player.getAttachedOrElse(PURE, List.<Item>of()).contains(item);
 	}
 
 	/** Whether this charm is owned, can be Pure and isn't yet. */
@@ -242,7 +247,7 @@ public final class Charm {
 			DiscordAnnouncer.pureCharm(serverPlayer, item, pure.size());
 			CharmAdvancements.pure(serverPlayer, item);
 		}
-		if (isWearing(player, item) && equippedPure(player).size() > PURE_SLOTS) {
+		if (isEquipped(player, item) && (equippedPure(player).size() > PURE_SLOTS || wearsOrdinaryShrimp(player))) {
 			unequip(player, item);
 		}
 		return true;
@@ -270,11 +275,22 @@ public final class Charm {
 
 	// ---- Equipped
 
+	/** The ordinary Shrimp Charm allows no Pure charms beside it (a Pure Shrimp does). */
+	private static boolean wearsOrdinaryShrimp(Player player) {
+		return isEquipped(player, ModItems.SHRIMP_CHARM) && !isPure(player, ModItems.SHRIMP_CHARM);
+	}
+
 	public static List<CharmItem> equipped(Player player) {
 		return charms(player.getAttached(EQUIPPED));
 	}
 
+	/** Worn and working: what every power asks. */
 	public static boolean isWearing(Player player, Item item) {
+		return isEquipped(player, item) && !CharmLockout.locked(player, item);
+	}
+
+	/** In a slot, working or locked out: for the loadout itself and for things that must not be torn down. */
+	public static boolean isEquipped(Player player, Item item) {
 		return equipped(player).contains(item);
 	}
 
@@ -290,7 +306,7 @@ public final class Charm {
 	}
 
 	public enum EquipResult {
-		OK, NOT_OWNED, ALREADY_EQUIPPED, SAME_FAMILY, NO_NOTCHES, FULL, FULL_PURE, THRONE_TAKEN, TOO_FAMOUS;
+		OK, NOT_OWNED, ALREADY_EQUIPPED, SAME_FAMILY, NO_NOTCHES, FULL, FULL_PURE, THRONE_TAKEN, TOO_FAMOUS, NO_PURE_WITH_SHRIMP, LOCKED_OUT;
 
 		/** Why the charm can't be equipped, for the tooltip, or null when it can. */
 		public @Nullable Component reason() {
@@ -303,6 +319,9 @@ public final class Charm {
 			return EquipResult.NOT_OWNED;
 		}
 		List<CharmItem> equipped = equipped(player);
+		if (CharmLockout.locked(player, charm)) {
+			return EquipResult.LOCKED_OUT;
+		}
 		if (equipped.contains(charm)) {
 			return EquipResult.ALREADY_EQUIPPED;
 		}
@@ -313,6 +332,9 @@ public final class Charm {
 		if (charm == ModItems.SHROUD_CHARM && equipped.stream().anyMatch(Charm::revealing)
 				|| revealing(charm) && equipped.contains(ModItems.SHROUD_CHARM)) {
 			return EquipResult.TOO_FAMOUS;
+		}
+		if (isPure(player, charm) ? wearsOrdinaryShrimp(player) : charm == ModItems.SHRIMP_CHARM && !equippedPure(player).isEmpty()) {
+			return EquipResult.NO_PURE_WITH_SHRIMP;
 		}
 		String family = family(charm);
 		for (CharmItem other : equipped) {
@@ -362,8 +384,11 @@ public final class Charm {
 
 	/** Equip it if it's off (and fits), take it off if it's on. Server side, from the Charms menu. */
 	public static boolean toggle(Player player, Item item) {
-		if (!isWearing(player, item)) {
+		if (!isEquipped(player, item)) {
 			return equip(player, item);
+		}
+		if (CharmLockout.locked(player, item)) {
+			return false;
 		}
 		// The Viltrumite can't take it off.
 		return !(item == ModItems.SHRIMP_CHARM && ShrimpThrone.bound(player)) && unequip(player, item);
@@ -482,7 +507,7 @@ public final class Charm {
 	private static final int RECHECK_TICKS = 20;
 
 	/** What the loadout looked like when it was last made valid; not saved, so a respawned player starts fresh. */
-	private record Checked(List<Item> equipped, List<Item> collection, List<Item> pure, int capacity, long nextCheck) {
+	private record Checked(List<Item> equipped, List<Item> collection, List<Item> pure, Object lockout, int capacity, long nextCheck) {
 	}
 
 	private static final AttachmentType<Checked> CHECKED = AttachmentRegistry.create(RandyWinterClassic26.id("charm_checked"));
@@ -494,12 +519,12 @@ public final class Charm {
 			long now = player.level().getGameTime();
 			if (last != null && now < last.nextCheck() && last.capacity() == capacity(player)
 					&& Objects.equals(last.equipped(), player.getAttached(EQUIPPED)) && Objects.equals(last.collection(), player.getAttached(COLLECTION))
-					&& Objects.equals(last.pure(), player.getAttached(PURE))) {
+					&& Objects.equals(last.pure(), player.getAttached(PURE)) && Objects.equals(last.lockout(), CharmLockout.state(player))) {
 				continue;
 			}
 			enforceLoadout(player);
 			syncModifiers(player);
-			player.setAttached(CHECKED, new Checked(player.getAttached(EQUIPPED), player.getAttached(COLLECTION), player.getAttached(PURE), capacity(player), now + RECHECK_TICKS));
+			player.setAttached(CHECKED, new Checked(player.getAttached(EQUIPPED), player.getAttached(COLLECTION), player.getAttached(PURE), CharmLockout.state(player), capacity(player), now + RECHECK_TICKS));
 		}
 	}
 
@@ -539,6 +564,9 @@ public final class Charm {
 		if (valid.stream().anyMatch(Charm::revealing)) {
 			valid.remove(ModItems.SHROUD_CHARM);
 		}
+		if (valid.contains(ModItems.SHRIMP_CHARM) && !isPure(player, ModItems.SHRIMP_CHARM)) {
+			valid.removeIf(charm -> isPure(player, charm));
+		}
 		if (!valid.equals(raw)) {
 			setOrRemove(player, EQUIPPED, valid);
 		}
@@ -553,6 +581,9 @@ public final class Charm {
 		Map<Identifier, AttributeModifier> wanted = new HashMap<>();
 		Map<Identifier, Holder<Attribute>> attributes = new HashMap<>();
 		for (CharmItem charm : equipped(player)) {
+			if (CharmLockout.locked(player, charm)) {
+				continue;
+			}
 			for (ItemAttributeModifiers.Entry entry : charm.wornModifiers().modifiers()) {
 				// A Pure Shrimp has an ordinary body.
 				if (charm == ModItems.SHRIMP_CHARM && isPure(player, charm) && PURE_SHRIMP_LACKS.contains(entry.attribute())) {

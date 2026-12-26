@@ -156,7 +156,7 @@ public final class ModItems {
 
 	/** Rare: dying keeps your inventory and experience (KeepsakeMixin, KeepsakeRespawnMixin). */
 	public static final Item KEEPSAKE_CHARM = charm("keepsake_charm", CharmRarity.RARE, new Stats("keepsake_charm"),
-			List.of("tooltip.randywinterclassic26.perk.keepsake"));
+			List.of("tooltip.randywinterclassic26.perk.keepsake", "tooltip.randywinterclassic26.perk.keepsake.hint"));
 
 	/** Common: a trail to where you last died (DeathGuidePower). */
 	public static final Item REMEMBRANCE_CHARM = charm("remembrance_charm", CharmRarity.COMMON, new Stats("remembrance_charm"),
@@ -319,7 +319,7 @@ public final class ModItems {
 			Map.entry(ZOOM_CHARM, Items.OXEYE_DAISY), Map.entry(REMEMBRANCE_CHARM, Items.LILY_OF_THE_VALLEY),
 			Map.entry(HAT_CHARM, Items.PINK_TULIP), Map.entry(BASIC_MAP_CHARM, Items.POPPY),
 			Map.entry(ENDER_CHEST_CHARM, Items.OPEN_EYEBLOSSOM), Map.entry(BASIC_SATCHEL_CHARM, Items.SUNFLOWER),
-			Map.entry(SHROUD_CHARM, Items.WITHER_ROSE), Map.entry(KEEPSAKE_CHARM, Items.PEONY),
+			Map.entry(SHROUD_CHARM, Items.WITHER_ROSE),
 			Map.entry(SATIETY_CHARM, Items.ROSE_BUSH), Map.entry(SUPER_SATCHEL_CHARM, Items.LILAC),
 			Map.entry(SUPER_MAP_CHARM, Items.PITCHER_PLANT), Map.entry(CROPWHISPERER_CHARM, Items.CACTUS_FLOWER),
 			Map.entry(TRACTOR_CHARM, Items.WILDFLOWERS))

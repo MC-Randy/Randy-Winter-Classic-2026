@@ -375,9 +375,9 @@ public class CharmsUiClientTest implements FabricClientGameTest {
 		scene("pure: a pure charm on the chest is hidden", () -> {
 			onServer(world, player -> {
 				equip(player);
-				Charm.learn(player, ModItems.KEEPSAKE_CHARM);
-				Charm.purify(player, ModItems.KEEPSAKE_CHARM);
-				Charm.equip(player, ModItems.KEEPSAKE_CHARM);
+				Charm.learn(player, ModItems.SHROUD_CHARM);
+				Charm.purify(player, ModItems.SHROUD_CHARM);
+				Charm.equip(player, ModItems.SHROUD_CHARM);
 			});
 			context.waitTicks(3);
 			check(onServerGet(world, p -> Charm.displayed(p).isEmpty()), "a pure charm would be drawn on the chest");

@@ -53,6 +53,12 @@ public final class SatchelPower {
 				: Charm.isWearing(player, ModItems.BASIC_SATCHEL_CHARM) ? BASIC_SLOTS : 0;
 	}
 
+	/** How many places the worn satchel holds on to, locked out or not: only what is past these spills. */
+	private static int held(Player player) {
+		return Charm.isEquipped(player, ModItems.SUPER_SATCHEL_CHARM) ? SUPER_SLOTS
+				: Charm.isEquipped(player, ModItems.BASIC_SATCHEL_CHARM) ? BASIC_SLOTS : 0;
+	}
+
 	/** Puts as much of the stack as fits into the satchel, shrinking it. Returns whether anything went in. */
 	public static boolean insert(Player player, ItemStack stack) {
 		int size = player.hasInfiniteMaterials() ? 0 : size(player);
@@ -107,7 +113,7 @@ public final class SatchelPower {
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 				if (player.isAlive() && player.hasAttached(CONTENTS)) {
-					drop(player, size(player), false);
+					drop(player, held(player), false);
 				}
 			}
 		});
