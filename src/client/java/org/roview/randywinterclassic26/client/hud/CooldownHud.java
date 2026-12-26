@@ -81,8 +81,10 @@ public final class CooldownHud {
 			return y;
 		}
 		boolean gentle = org.roview.randywinterclassic26.power.ViltrumiteCombat.gentle(player);
-		draw(graphics, ModItems.SHRIMP_CHARM, Component.translatable(gentle ? "hud.randywinterclassic26.gentle_on" : "hud.randywinterclassic26.gentle_off",
-				Component.keybind("key.randywinterclassic26.gentle")), gentle ? READY : RECHARGING, y);
+		draw(graphics, ModItems.SHRIMP_CHARM, org.roview.randywinterclassic26.power.ViltrumiteCombat.gentleLocked(player)
+				? Component.translatable("hud.randywinterclassic26.gentle_pure")
+				: Component.translatable(gentle ? "hud.randywinterclassic26.gentle_on" : "hud.randywinterclassic26.gentle_off",
+						Component.keybind("key.randywinterclassic26.gentle")), gentle ? READY : RECHARGING, y);
 		y -= 18;
 		if (!gentle) {
 			y = move(graphics, player, Cooldowns.SLAM, "hud.randywinterclassic26.slam", "key.randywinterclassic26.slam", y);

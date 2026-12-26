@@ -38,9 +38,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.AABB;
@@ -58,8 +55,8 @@ import org.roview.randywinterclassic26.network.FireBeamPayload;
 /**
  * One Shot (item id heartbeam_charm, its old name): press the beam key to charge, then fire a red beam from the chest
  * along your view. It kills what it touches and carves a 3x3 tunnel; only unbreakable blocks stop it. Damage goes
- * through the normal death checks, so Phoenix and a held Totem of Undying still save. The wearer is slowed while it
- * runs. Clients draw the beam themselves from a BeamPayload (HeartbeamClient), so no per-tick particle packets.
+ * through the normal death checks, so Phoenix and a held Totem of Undying still save. The aim is fixed when the shot
+ * starts: the wearer can't turn or move themselves until it ends (HeartbeamClient holds them; the server keeps the aim). Clients draw the beam themselves from a BeamPayload (HeartbeamClient), so no per-tick particle packets.
  */
 public final class HeartbeamPower {
 	public static final int CHARGE_TICKS = 20;
@@ -82,13 +79,18 @@ public final class HeartbeamPower {
 	public static final GameRule<Boolean> GRIEFING = GameRuleBuilder.forBoolean(true)
 			.category(GameRuleCategory.PLAYER)
 			.buildAndRegister(RandyWinterClassic26.id("one_shot_griefing"));
-	private static final AttributeModifier SLOW = new AttributeModifier(RandyWinterClassic26.id("heartbeam_slow"), -0.6,
-			AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
-
 	/** A beam in progress. Each entity is struck once per shot, so whatever saves it isn't immediately overrun. */
 	private static final class Shot {
 		int ticks;
+		/** Where the shooter was looking when they fired. */
+		final float yRot;
+		final float xRot;
 		final Set<UUID> struck = new HashSet<>();
+
+		Shot(float yRot, float xRot) {
+			this.yRot = yRot;
+			this.xRot = xRot;
+		}
 	}
 
 	/** The running beam per player; absent when idle. */
@@ -112,8 +114,7 @@ public final class HeartbeamPower {
 	}
 
 	/** Where the beam leaves the body: the middle of the chest, a little in front. Same math on client and server. */
-	public static Vec3 origin(Player player, float partialTicks) {
-		Vec3 look = player.getViewVector(partialTicks);
+	public static Vec3 origin(Player player, float partialTicks, Vec3 look) {
 		return player.getPosition(partialTicks).add(0, player.getBbHeight() * 0.62, 0).add(look.scale(0.45));
 	}
 
@@ -126,8 +127,8 @@ public final class HeartbeamPower {
 	 * Beam end: RANGE blocks along the view, or the first block that stops it. A destroying beam is only stopped by
 	 * unbreakable blocks; otherwise it stops at the first solid block past the {@link #PIERCED_BLOCKS} it goes through.
 	 */
-	public static Vec3 end(Player player, Vec3 origin, float partialTicks, boolean destroys) {
-		Vec3 target = origin.add(player.getViewVector(partialTicks).scale(RANGE));
+	public static Vec3 end(Player player, Vec3 origin, Vec3 look, boolean destroys) {
+		Vec3 target = origin.add(look.scale(RANGE));
 		int[] passed = {0};
 		return BlockGetter.traverseBlocks(origin, target, player, (context, pos) -> {
 			BlockState state = context.level().getBlockState(pos);
@@ -147,13 +148,10 @@ public final class HeartbeamPower {
 				|| Cooldowns.remainingTicks(player, Cooldowns.HEARTBEAM) > 0) {
 			return false;
 		}
-		ACTIVE.put(player, new Shot());
+		Shot shot = new Shot(player.getViewYRot(1.0F), player.getViewXRot(1.0F));
+		ACTIVE.put(player, shot);
 		Cooldowns.start(player, ModItems.HEARTBEAM_CHARM, Cooldowns.HEARTBEAM, COOLDOWN_TICKS);
-		AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
-		if (speed != null) {
-			speed.addOrUpdateTransientModifier(SLOW);
-		}
-		BeamPayload payload = new BeamPayload(player.getId(), destroys(player));
+		BeamPayload payload = new BeamPayload(player.getId(), destroys(player), shot.yRot, shot.xRot);
 		ServerPlayNetworking.send(player, payload);
 		for (ServerPlayer watcher : PlayerLookup.tracking(player)) {
 			if (watcher != player) {
@@ -183,13 +181,14 @@ public final class HeartbeamPower {
 			}
 			return;
 		}
+		Vec3 look = Vec3.directionFromRotation(shot.xRot, shot.yRot);
 		if (ticks == CHARGE_TICKS) {
-			recoil(player);
+			recoil(player, look);
 		}
 
 		boolean destroys = destroys(player);
-		Vec3 from = origin(player, 1.0F);
-		Vec3 to = end(player, from, 1.0F, destroys);
+		Vec3 from = origin(player, 1.0F, look);
+		Vec3 to = end(player, from, look, destroys);
 		if (destroys) {
 			carve(level, player, from, to);
 		}
@@ -215,8 +214,7 @@ public final class HeartbeamPower {
 	}
 
 	/** Throws the shooter back from their own shot. Players move client-side, so the push has to be sent. */
-	private static void recoil(ServerPlayer player) {
-		Vec3 look = player.getViewVector(1.0F);
+	private static void recoil(ServerPlayer player, Vec3 look) {
 		// A little hop, and no more than that from aiming at the ground: it isn't a way to fly.
 		double up = Math.clamp(0.25 - look.y * 0.5, -0.4, 0.6);
 		player.stopRiding();
@@ -272,10 +270,6 @@ public final class HeartbeamPower {
 
 	private static void stop(ServerPlayer player) {
 		ACTIVE.remove(player);
-		AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
-		if (speed != null) {
-			speed.removeModifier(SLOW.id());
-		}
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.0F, 1.6F);
 	}
 }

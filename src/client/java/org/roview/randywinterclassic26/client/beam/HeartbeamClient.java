@@ -1,10 +1,8 @@
 package org.roview.randywinterclassic26.client.beam;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
-import java.util.Set;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -13,6 +11,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -39,10 +38,19 @@ public final class HeartbeamClient {
 	 */
 	private static final double FIRST_PERSON_GAP = 3.0;
 
-	/** Ticks since each beaming entity started. */
-	private static final Map<Integer, Integer> BEAMS = new HashMap<>();
-	/** Beaming entities whose beam destroys blocks. */
-	private static final Set<Integer> DESTROYING = new HashSet<>();
+	/** A beam being drawn: who fires it, where it was aimed, and how long ago it started. */
+	private static final class Beam {
+		final BeamPayload shot;
+		final Entity shooter;
+		int ticks;
+
+		Beam(BeamPayload shot, Entity shooter) {
+			this.shot = shot;
+			this.shooter = shooter;
+		}
+	}
+
+	private static final Map<Integer, Beam> BEAMS = new HashMap<>();
 	private static KeyMapping fireKey;
 
 	private HeartbeamClient() {
@@ -52,14 +60,30 @@ public final class HeartbeamClient {
 		fireKey = CharmKeys.shared(ModItems.HEARTBEAM_CHARM, KeyMappingHelper.registerKeyMapping(new KeyMapping("key.randywinterclassic26.heartbeam",
 				InputConstants.Type.KEYBOARD, InputConstants.KEY_V, CharmKeys.CATEGORY)));
 		ClientPlayNetworking.registerGlobalReceiver(BeamPayload.TYPE, (payload, context) -> {
-			BEAMS.put(payload.entityId(), 0);
-			if (payload.destroys()) {
-				DESTROYING.add(payload.entityId());
-			} else {
-				DESTROYING.remove(payload.entityId());
+			Entity shooter = context.client().level.getEntity(payload.entityId());
+			if (shooter != null) {
+				BEAMS.put(payload.entityId(), new Beam(payload, shooter));
+				if (shooter == context.client().player) {
+					aim(context.client().player, payload);
+				}
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(HeartbeamClient::tick);
+	}
+
+	/** Whether this player is in the middle of their own shot, and so can't turn or move themselves. */
+	public static boolean locked(LocalPlayer player) {
+		Beam beam = BEAMS.get(player.getId());
+		return beam != null && beam.shooter == player && player.isAlive() && Charm.isWearing(player, ModItems.HEARTBEAM_CHARM);
+	}
+
+	/** Holds your own view on the aim the server is firing along. */
+	private static void aim(LocalPlayer player, BeamPayload shot) {
+		player.setYRot(shot.yRot());
+		player.setXRot(shot.xRot());
+		player.yRotO = shot.yRot();
+		player.xRotO = shot.xRot();
+		player.setYHeadRot(shot.yRot());
 	}
 
 	/** The wind-up: sparks streaming in, a ring closing around the aim, and an orb that swells until it fires. */
@@ -99,25 +123,28 @@ public final class HeartbeamClient {
 			return;
 		}
 		RandomSource random = level.getRandom();
-		Iterator<Map.Entry<Integer, Integer>> it = BEAMS.entrySet().iterator();
+		Iterator<Beam> it = BEAMS.values().iterator();
 		while (it.hasNext()) {
-			Map.Entry<Integer, Integer> beam = it.next();
-			int ticks = beam.getValue();
-			Entity entity = level.getEntity(beam.getKey());
-			if (!(entity instanceof Player player) || ticks >= HeartbeamPower.CHARGE_TICKS + HeartbeamPower.FIRE_TICKS) {
+			Beam beam = it.next();
+			int ticks = beam.ticks++;
+			Entity entity = level.getEntity(beam.shot.entityId());
+			if (!(entity instanceof Player player) || entity != beam.shooter || ticks >= HeartbeamPower.CHARGE_TICKS + HeartbeamPower.FIRE_TICKS) {
 				it.remove();
 				continue;
 			}
-			beam.setValue(ticks + 1);
-			Vec3 from = HeartbeamPower.origin(player, 1.0F);
+			if (player == client.player && locked(client.player)) {
+				// A vehicle can still turn its rider.
+				aim(client.player, beam.shot);
+			}
+			Vec3 look = Vec3.directionFromRotation(beam.shot.xRot(), beam.shot.yRot());
+			Vec3 from = HeartbeamPower.origin(player, 1.0F, look);
 			boolean ownView = player == client.getCameraEntity() && client.options.getCameraType().isFirstPerson();
 			if (ticks < HeartbeamPower.CHARGE_TICKS) {
 				// In your own first-person view it gathers at a point ahead of you, not against the camera.
-				charge(level, ownView ? from.add(player.getViewVector(1.0F).scale(FIRST_PERSON_GAP)) : from,
-						player.getViewVector(1.0F), ticks / (float) HeartbeamPower.CHARGE_TICKS);
+				charge(level, ownView ? from.add(look.scale(FIRST_PERSON_GAP)) : from, look, ticks / (float) HeartbeamPower.CHARGE_TICKS);
 				continue;
 			}
-			Vec3 to = HeartbeamPower.end(player, from, 1.0F, DESTROYING.contains(beam.getKey()));
+			Vec3 to = HeartbeamPower.end(player, from, look, beam.shot.destroys());
 			Vec3 delta = to.subtract(from);
 			double length = delta.length();
 			Vec3 step = delta.normalize().scale(STEP);

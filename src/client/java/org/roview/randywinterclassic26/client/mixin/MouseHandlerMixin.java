@@ -9,14 +9,19 @@ import org.joml.Vector2i;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
+import org.roview.randywinterclassic26.client.beam.HeartbeamClient;
 import org.roview.randywinterclassic26.client.zoom.ZoomClient;
 
-/** Zoom Charm: while zoomed, the mouse turns more slowly and the wheel changes the zoom. */
+/** Zoom Charm: while zoomed, the mouse turns more slowly and the wheel changes the zoom. One Shot: the mouse doesn't turn. */
 @Mixin(MouseHandler.class)
 public abstract class MouseHandlerMixin {
 	@WrapOperation(method = "turnPlayer", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
 	private void randywinterclassic26$steady(LocalPlayer player, double x, double y, Operation<Void> original) {
+		// One Shot: the aim is fixed until the shot is over.
+		if (HeartbeamClient.locked(player)) {
+			return;
+		}
 		float zoom = ZoomClient.magnification(1.0F);
 		original.call(player, x / zoom, y / zoom);
 	}

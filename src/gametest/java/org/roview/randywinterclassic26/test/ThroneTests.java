@@ -13,6 +13,8 @@ import org.roview.randywinterclassic26.charm.ShrimpFall;
 import org.roview.randywinterclassic26.charm.ShrimpFragments;
 import org.roview.randywinterclassic26.charm.ShrimpThrone;
 import org.roview.randywinterclassic26.item.ModItems;
+import org.roview.randywinterclassic26.power.ViltrumiteCombat;
+import org.roview.randywinterclassic26.power.ViltrumiteMoves;
 
 /**
  * The one Viltrumite. The rules are off for every other test (XaeroTestSetup); each of these runs alone, turns them on
@@ -157,6 +159,12 @@ public class ThroneTests {
 				helper.assertTrue(Charm.equip(heir, ModItems.SHRIMP_CHARM), "Pure Shrimp needs no notches");
 				helper.assertValueEqual(Charm.usedNotches(heir), 0, "notches used");
 				helper.assertTrue(Charm.toggle(heir, ModItems.SHRIMP_CHARM) && Charm.toggle(heir, ModItems.SHRIMP_CHARM), "can't take it off and on");
+				// A Pure Shrimp is always gentle: the key can't turn it off.
+				helper.assertTrue(ViltrumiteCombat.gentle(heir), "a Pure Viltrumite isn't gentle");
+				helper.assertTrue(ViltrumiteMoves.toggleGentle(heir), "gentle switched off");
+				helper.assertTrue(ViltrumiteCombat.gentle(heir), "gentle switched off");
+				helper.assertFalse(ViltrumiteCombat.maySmash(heir), "a Pure Viltrumite breaks terrain");
+				helper.assertFalse(ViltrumiteMoves.slam(heir), "a Pure Viltrumite slammed");
 				// The one who fell can earn it again, Pure, beside everyone else.
 				ShrimpFragments.ALL.forEach(fragment -> ShrimpFragments.grant(king, fragment));
 				Charm.learn(king, ModItems.SHRIMP_CHARM);

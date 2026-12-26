@@ -1,5 +1,8 @@
 package org.roview.randywinterclassic26.power;
 
+import org.roview.randywinterclassic26.item.ModItems;
+import org.roview.randywinterclassic26.charm.Charm;
+import net.minecraft.world.entity.player.Player;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -96,7 +99,12 @@ public final class ViltrumiteCombat {
 	}
 
 	public static boolean gentle(Entity entity) {
-		return entity.getAttachedOrElse(GENTLE, false);
+		return entity.getAttachedOrElse(GENTLE, false) || gentleLocked(entity);
+	}
+
+	/** A Pure Shrimp Charm is always gentle. */
+	public static boolean gentleLocked(Entity entity) {
+		return entity instanceof Player player && Charm.isWearing(player, ModItems.SHRIMP_CHARM) && Charm.isPure(player, ModItems.SHRIMP_CHARM);
 	}
 
 	private static FlightState state(ServerPlayer player) {

@@ -11,6 +11,7 @@ import net.minecraft.world.item.Item;
 
 import org.roview.randywinterclassic26.RandyWinterClassic26;
 import org.roview.randywinterclassic26.charm.Charm;
+import org.roview.randywinterclassic26.power.ViltrumiteCombat;
 import org.roview.randywinterclassic26.power.ViltrumiteFlight;
 
 /** The "Charms" section of Options > Controls > Key Binds, where all the mod's keys can be rebound. */
@@ -23,6 +24,8 @@ public final class CharmKeys {
 	 */
 	private static final Map<KeyMapping, Item> SHARED = new LinkedHashMap<>();
 	private static final List<KeyMapping> SHRIMP = new ArrayList<>();
+
+	private static KeyMapping slam;
 
 	private CharmKeys() {
 	}
@@ -39,9 +42,17 @@ public final class CharmKeys {
 		return key;
 	}
 
+	/** Registers the Shrimp Charm's slam key. */
+	public static KeyMapping slam(KeyMapping key) {
+		slam = key;
+		return shrimp(key);
+	}
+
 	/** Whether another charm's key press belongs to the Shrimp Charm right now. */
 	public static boolean takenByShrimp(Player player, KeyMapping key) {
-		return ViltrumiteFlight.isFlying(player) && SHRIMP.stream().anyMatch(key::same);
+		// An always-gentle Viltrumite has no slam, so that key stays with the other charm.
+		return ViltrumiteFlight.isFlying(player) && SHRIMP.stream()
+				.anyMatch(shrimp -> !(shrimp == slam && ViltrumiteCombat.gentleLocked(player)) && key.same(shrimp));
 	}
 
 	/** Whether a Shrimp Charm key press belongs to another worn charm right now. */

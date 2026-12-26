@@ -138,6 +138,10 @@ public final class ViltrumiteMoves {
 		if (!able(player)) {
 			return false;
 		}
+		if (ViltrumiteCombat.gentleLocked(player)) {
+			player.sendOverlayMessage(Component.translatable("gui.randywinterclassic26.gentle_pure"));
+			return true;
+		}
 		boolean now = !ViltrumiteCombat.gentle(player);
 		player.setAttached(ViltrumiteCombat.GENTLE, now);
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, now ? 1.4F : 0.8F);

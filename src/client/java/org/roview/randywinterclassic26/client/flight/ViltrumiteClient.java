@@ -35,7 +35,7 @@ public final class ViltrumiteClient {
 	}
 
 	public static void init() {
-		slamKey = CharmKeys.shrimp(key("key.randywinterclassic26.slam", InputConstants.KEY_V));
+		slamKey = CharmKeys.slam(key("key.randywinterclassic26.slam", InputConstants.KEY_V));
 		grabKey = CharmKeys.shrimp(key("key.randywinterclassic26.grab", InputConstants.KEY_C));
 		gentleKey = key("key.randywinterclassic26.gentle", InputConstants.KEY_N);
 		ClientTickEvents.END_CLIENT_TICK.register(ViltrumiteClient::tick);

@@ -3,7 +3,6 @@ package org.roview.randywinterclassic26.test;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -72,6 +71,21 @@ public class OneShotTests {
 		});
 	}
 
+	@GameTest(environment = "randywinterclassic26-test:alone_one_shot_aim_is_locked", maxTicks = 80)
+	public void turningDoesNotMoveTheBeam(GameTestHelper helper) {
+		ServerPlayer player = shooter(helper);
+		Husk aimedAt = husk(helper, 6.5);
+		Husk turnedTo = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(1.5, 1, 6.5));
+		helper.assertTrue(HeartbeamPower.fire(player), "beam didn't start");
+		// Now face +Z, at the other husk, while it charges.
+		TestSupport.face(player, 0.0F);
+		helper.runAfterDelay(AFTER, () -> {
+			helper.assertFalse(aimedAt.isAlive(), "the beam left where it was aimed");
+			helper.assertValueEqual(turnedTo.getHealth(), turnedTo.getMaxHealth(), "health of the one turned to");
+			done(helper, player);
+		});
+	}
+
 	@GameTest(environment = "randywinterclassic26-test:alone_one_shot_kills_and_has_cooldown", maxTicks = 80)
 	public void killsAndHasCooldown(GameTestHelper helper) {
 		ServerPlayer player = shooter(helper);
@@ -80,9 +94,6 @@ public class OneShotTests {
 		helper.assertFalse(HeartbeamPower.fire(player), "beam fired again during its cooldown");
 		helper.runAfterDelay(AFTER, () -> {
 			helper.assertFalse(husk.isAlive(), "an armored 200 health husk survived");
-			helper.assertTrue(player.getAttribute(Attributes.MOVEMENT_SPEED)
-					.getModifier(Identifier.fromNamespaceAndPath("randywinterclassic26", "heartbeam_slow")) == null,
-					"slowdown not removed after the beam");
 			done(helper, player);
 		});
 	}

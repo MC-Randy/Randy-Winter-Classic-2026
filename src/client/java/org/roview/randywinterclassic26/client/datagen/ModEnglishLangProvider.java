@@ -133,6 +133,8 @@ public class ModEnglishLangProvider extends FabricLanguageProvider {
 		builder.add("hud.randywinterclassic26.gentle_off", "Gentle mode off [%s]");
 		builder.add("gui.randywinterclassic26.gentle_on", "Gentle mode: no ramming, craters or slam; carry people as long as you like");
 		builder.add("gui.randywinterclassic26.gentle_off", "Gentle mode off");
+		builder.add("gui.randywinterclassic26.gentle_pure", "The Pure Shrimp is always gentle");
+		builder.add("hud.randywinterclassic26.gentle_pure", "Gentle mode (Pure)");
 		builder.add("hud.randywinterclassic26.grab", "Grab / Throw [%s]");
 		builder.add("hud.randywinterclassic26.punch", "Punch [hold %s]");
 		builder.add("hud.randywinterclassic26.fly", "Fly [%s x2], boost [%s]");
@@ -363,7 +365,7 @@ public class ModEnglishLangProvider extends FabricLanguageProvider {
 		builder.add("gui.randywinterclassic26.viltrumite_immune", "You are immune for %s seconds");
 		builder.add("gui.randywinterclassic26.viltrumite_fallen", "%s has fallen.");
 		builder.add("gui.randywinterclassic26.shrimp_made_pure", "The Shrimp Has Been Made Pure");
-		builder.add("gui.randywinterclassic26.pure.shrimp", "Ordinary health and armor; needs only the four fragments");
+		builder.add("gui.randywinterclassic26.pure.shrimp", "Ordinary health and armor; always gentle; needs only the four fragments");
 		builder.add("subtitles.randywinterclassic26.viltrumite_gong", "A great gong sounds");
 		builder.add("gui.randywinterclassic26.equip.too_famous", "Shroud can't be worn with a Legendary or Mythic charm");
 		builder.add("gui.randywinterclassic26.equip.throne_taken", "Someone else is the Viltrumite");
