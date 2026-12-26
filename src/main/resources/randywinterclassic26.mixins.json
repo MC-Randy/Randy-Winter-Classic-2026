@@ -3,6 +3,7 @@
 	"package": "org.roview.randywinterclassic26.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
+		"DisplayInfoMixin",
 		"AbstractArrowMixin",
 		"BedBlockMixin",
 		"RespawnAnchorBlockMixin",

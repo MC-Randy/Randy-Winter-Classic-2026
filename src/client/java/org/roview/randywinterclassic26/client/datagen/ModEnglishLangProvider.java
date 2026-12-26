@@ -147,6 +147,14 @@ public class ModEnglishLangProvider extends FabricLanguageProvider {
 		builder.add("gui.randywinterclassic26.lockout.left", "Locked out: %s");
 		builder.add("gui.randywinterclassic26.equip.locked_out", "Locked out");
 		builder.add("gui.randywinterclassic26.equip.no_pure_with_shrimp", "Pure charms can't be worn with the Shrimp");
+		builder.add("commands.randywinterclassic26.everyone.notches", "Everyone gets all nine notches, those who join later too.");
+		builder.add("gui.randywinterclassic26.granted.notches", "You were given all nine notches.");
+		for (String rarity : new String[] {"Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic"}) {
+			String key = rarity.toLowerCase(java.util.Locale.ROOT);
+			builder.add("commands.randywinterclassic26.everyone." + key, "Everyone gets every " + rarity + " charm, those who join later too.");
+			builder.add("gui.randywinterclassic26.granted." + key, "You were given every " + rarity + " charm.");
+		}
+		builder.add("commands.randywinterclassic26.everyone_cancelled", "Players who join from now on get nothing extra. Nobody loses anything.");
 		builder.add("gui.randywinterclassic26.first_dragon", "The first Ender Dragon is immune to One Shot");
 		builder.add("gui.randywinterclassic26.gentle_pure", "The Pure Shrimp is always gentle");
 		builder.add("hud.randywinterclassic26.gentle_pure", "Gentle mode (Pure)");

@@ -23,7 +23,23 @@ public final class CharmAdvancements {
 	/** The criterion of the single-criterion advancements. ALL has one per charm, named after it. */
 	public static final String CRITERION = "obtained";
 
+	/** Set while an operator is handing things out: no chat or Discord announcements. Server thread. */
+	private static boolean quiet;
+
 	private CharmAdvancements() {
+	}
+
+	public static boolean isQuiet() {
+		return quiet;
+	}
+
+	static void quietly(Runnable action) {
+		quiet = true;
+		try {
+			action.run();
+		} finally {
+			quiet = false;
+		}
 	}
 
 	public static Identifier id(Item charm) {
@@ -75,7 +91,7 @@ public final class CharmAdvancements {
 			boolean wasDone = player.getAdvancements().getOrStartProgress(advancement).isDone();
 			player.getAdvancements().award(advancement, criterion);
 			// Announced once, at the moment it is completed.
-			if (announce && !wasDone && player.getAdvancements().getOrStartProgress(advancement).isDone()) {
+			if (announce && !quiet && !wasDone && player.getAdvancements().getOrStartProgress(advancement).isDone()) {
 				DiscordAnnouncer.announce(player, advancement);
 			}
 		}

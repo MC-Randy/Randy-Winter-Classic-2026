@@ -124,6 +124,7 @@ public final class Charm {
 		TabCharms.init();
 		ShrimpThrone.init();
 		CharmLockout.init();
+		EveryoneGrants.init();
 		PayloadTypeRegistry.serverboundPlay().register(OpenCharmsPayload.TYPE, OpenCharmsPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(OpenCharmsPayload.TYPE, (payload, context) -> openMenu(context.player()));
 		ServerTickEvents.END_SERVER_TICK.register(Charm::tick);

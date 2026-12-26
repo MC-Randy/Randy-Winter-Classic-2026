@@ -17,6 +17,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import org.roview.randywinterclassic26.charm.Charm;
+import org.roview.randywinterclassic26.charm.CharmRarity;
+import org.roview.randywinterclassic26.charm.EveryoneGrants;
 import org.roview.randywinterclassic26.charm.ShrimpFall;
 import org.roview.randywinterclassic26.charm.ShrimpFragments;
 import org.roview.randywinterclassic26.charm.ShrimpThrone;
@@ -26,6 +28,7 @@ import org.roview.randywinterclassic26.item.ModItems;
  * {@code /charms add all|<charm> [players]} and {@code /charms remove all|<charm> <players>}, for trying things out
  * and putting things right; {@code /charms viltrumite reset|release} runs the one Viltrumite (ShrimpThrone), and
  * {@code /charms viltrumite preview [bystander|viltrumite]} plays the show of their fall without changing anything.
+ * {@code /charms everyone notches|<rarity>|cancel} hands out notches or a whole rarity to all players.
  * Needs the same permission as /give (operators, or a world with cheats on).
  */
 public final class CharmsCommand {
@@ -37,6 +40,7 @@ public final class CharmsCommand {
 				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 				.then(add())
 				.then(remove())
+				.then(everyone())
 				.then(Commands.literal("viltrumite")
 						.then(Commands.literal("reset").executes(context -> {
 							ShrimpThrone.reset(context.getSource().getServer());
@@ -97,6 +101,27 @@ public final class CharmsCommand {
 							.executes(context -> removeOne(context.getSource(), charm, EntityArgument.getPlayers(context, "players")))));
 		}
 		return remove;
+	}
+
+	/** /charms everyone notches|<rarity>|cancel: for all players, those who join later too (EveryoneGrants). */
+	private static LiteralArgumentBuilder<CommandSourceStack> everyone() {
+		LiteralArgumentBuilder<CommandSourceStack> everyone = Commands.literal("everyone")
+				.then(Commands.literal(EveryoneGrants.NOTCHES).executes(context -> grant(context.getSource(), EveryoneGrants.NOTCHES)));
+		for (CharmRarity rarity : CharmRarity.values()) {
+			String key = EveryoneGrants.key(rarity);
+			everyone.then(Commands.literal(key).executes(context -> grant(context.getSource(), key)));
+		}
+		return everyone.then(Commands.literal("cancel").executes(context -> {
+			EveryoneGrants.cancel(context.getSource().getServer());
+			context.getSource().sendSuccess(() -> Component.translatable("commands.randywinterclassic26.everyone_cancelled"), true);
+			return 1;
+		}));
+	}
+
+	private static int grant(CommandSourceStack source, String key) {
+		EveryoneGrants.give(source.getServer(), key);
+		source.sendSuccess(() -> Component.translatable("commands.randywinterclassic26.everyone." + key), true);
+		return 1;
 	}
 
 	private static int addOne(CommandSourceStack source, Item charm, Collection<ServerPlayer> players) {
