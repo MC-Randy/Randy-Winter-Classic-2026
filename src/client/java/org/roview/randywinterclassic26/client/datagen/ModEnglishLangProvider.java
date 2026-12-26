@@ -141,6 +141,7 @@ public class ModEnglishLangProvider extends FabricLanguageProvider {
 		builder.add("hud.randywinterclassic26.gentle_off", "Gentle mode off [%s]");
 		builder.add("gui.randywinterclassic26.gentle_on", "Gentle mode: no ramming, craters or slam; carry people as long as you like");
 		builder.add("gui.randywinterclassic26.gentle_off", "Gentle mode off");
+		builder.add("gui.randywinterclassic26.first_dragon", "The first Ender Dragon is immune to One Shot");
 		builder.add("gui.randywinterclassic26.gentle_pure", "The Pure Shrimp is always gentle");
 		builder.add("hud.randywinterclassic26.gentle_pure", "Gentle mode (Pure)");
 		builder.add("hud.randywinterclassic26.grab", "Grab / Throw [%s]");

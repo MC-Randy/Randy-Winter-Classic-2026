@@ -13,6 +13,7 @@ import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.Vec3;
@@ -83,6 +84,40 @@ public class OneShotTests {
 			helper.assertFalse(aimedAt.isAlive(), "the beam left where it was aimed");
 			helper.assertValueEqual(turnedTo.getHealth(), turnedTo.getMaxHealth(), "health of the one turned to");
 			done(helper, player);
+		});
+	}
+
+	private static void setDragonKilledBefore(GameTestHelper helper, boolean killed) {
+		try {
+			var fight = helper.getLevel().getServer().getLevel(Level.END).getDragonFight();
+			var field = fight.getClass().getDeclaredField("hasPreviouslyKilledDragon");
+			field.setAccessible(true);
+			field.setBoolean(fight, killed);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	@GameTest(environment = "randywinterclassic26-test:alone_one_shot_first_dragon", maxTicks = 120)
+	public void sparesOnlyTheFirstDragon(GameTestHelper helper) {
+		ServerPlayer player = shooter(helper);
+		var dragon = helper.spawnWithNoFreeWill(EntityTypes.ENDER_DRAGON, new Vec3(6.5, 1, 3.5));
+		setDragonKilledBefore(helper, false);
+		helper.assertTrue(HeartbeamPower.fire(player), "beam didn't start");
+		helper.runAfterDelay(AFTER, () -> {
+			helper.assertValueEqual(dragon.getHealth(), dragon.getMaxHealth(), "the first dragon's health");
+			// A later dragon: the same shot from a second shooter, as the first is recharging.
+			setDragonKilledBefore(helper, true);
+			ServerPlayer second = TestSupport.player(helper, GameType.SURVIVAL, new Vec3(1.5, 1, 3.5));
+			TestSupport.face(second, -90.0F);
+			TestSupport.equip(second, ModItems.HEARTBEAM_CHARM);
+			helper.assertTrue(HeartbeamPower.fire(second), "second beam didn't start");
+			helper.runAfterDelay(AFTER, () -> {
+				setDragonKilledBefore(helper, false);
+				helper.assertTrue(dragon.getHealth() < dragon.getMaxHealth() / 2, "a later dragon was spared: " + dragon.getHealth());
+				dragon.discard();
+				done(helper, player, second);
+			});
 		});
 	}
 

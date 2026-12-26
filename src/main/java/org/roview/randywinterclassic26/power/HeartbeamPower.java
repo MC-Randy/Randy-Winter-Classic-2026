@@ -11,6 +11,11 @@ import net.fabricmc.fabric.api.gamerule.v1.GameRuleBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.end.EnderDragonFight;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Container;
@@ -223,7 +228,18 @@ public final class HeartbeamPower {
 		player.resetFallDistance();
 	}
 
+	/** Whether the world's first Ender Dragon is still to be beaten. One Shot can't hurt it; later ones it can. */
+	public static boolean firstDragon(MinecraftServer server) {
+		ServerLevel end = server.getLevel(Level.END);
+		EnderDragonFight fight = end == null ? null : end.getDragonFight();
+		return fight != null && !fight.hasPreviouslyKilledDragon();
+	}
+
 	private static void strike(ServerLevel level, ServerPlayer player, LivingEntity living, Vec3 direction) {
+		if (living instanceof EnderDragon && firstDragon(level.getServer())) {
+			player.sendOverlayMessage(Component.translatable("gui.randywinterclassic26.first_dragon"));
+			return;
+		}
 		float damage = living instanceof Player target && ViltrumiteFlight.isMighty(target) ? VILTRUMITE_DAMAGE : DAMAGE;
 		DamageSource source = level.damageSources().source(DAMAGE_TYPE, player);
 		living.damageCooldownTime = 0;
