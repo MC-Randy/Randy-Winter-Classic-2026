@@ -2,6 +2,7 @@ package org.roview.randywinterclassic26.client.beam;
 
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -144,22 +145,30 @@ public final class HeartbeamClient {
 				charge(level, ownView ? from.add(look.scale(FIRST_PERSON_GAP)) : from, look, ticks / (float) HeartbeamPower.CHARGE_TICKS);
 				continue;
 			}
-			Vec3 to = HeartbeamPower.end(player, from, look, beam.shot.destroys());
-			Vec3 delta = to.subtract(from);
-			double length = delta.length();
-			Vec3 step = delta.normalize().scale(STEP);
-			double start = ownView ? FIRST_PERSON_GAP : 0.0;
-			Vec3 point = from;
-			for (double d = 0; d < length; d += STEP, point = point.add(step)) {
-				if (d < start) {
-					continue;
+			List<HeartbeamPower.Leg> legs = HeartbeamPower.path(player, from, look, beam.shot.destroys());
+			for (int leg = 0; leg < legs.size(); leg++) {
+				Vec3 end = legs.get(leg).to();
+				Vec3 point = legs.get(leg).from();
+				Vec3 delta = end.subtract(point);
+				double length = delta.length();
+				Vec3 step = delta.normalize().scale(STEP);
+				double start = ownView && leg == 0 ? FIRST_PERSON_GAP : 0.0;
+				for (double d = 0; d < length; d += STEP, point = point.add(step)) {
+					if (d < start) {
+						continue;
+					}
+					level.addParticle(CORE, true, false, point.x, point.y, point.z, 0, 0, 0);
+					if (random.nextInt(3) == 0) {
+						level.addParticle(GLOW, true, false, point.x + random.nextGaussian() * 0.2, point.y + random.nextGaussian() * 0.2,
+								point.z + random.nextGaussian() * 0.2, 0, 0, 0);
+					}
 				}
-				level.addParticle(CORE, true, false, point.x, point.y, point.z, 0, 0, 0);
-				if (random.nextInt(3) == 0) {
-					level.addParticle(GLOW, true, false, point.x + random.nextGaussian() * 0.2, point.y + random.nextGaussian() * 0.2,
-							point.z + random.nextGaussian() * 0.2, 0, 0, 0);
+				if (leg < legs.size() - 1) {
+					// A spark where it glances off the obsidian.
+					level.addParticle(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFF80FF), true, false, end.x, end.y, end.z, 0, 0, 0);
 				}
 			}
+			Vec3 to = legs.getLast().to();
 			// Impact flare.
 			level.addParticle(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFF3030), true, false, to.x, to.y, to.z, 0, 0, 0);
 			for (int i = 0; i < 3; i++) {

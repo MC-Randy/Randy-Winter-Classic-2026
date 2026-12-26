@@ -21,7 +21,7 @@ public class ModDamageTagProvider extends FabricTagsProvider<DamageType> {
 	protected void addTags(HolderLookup.Provider registries) {
 		for (var tag : java.util.List.of(DamageTypeTags.BYPASSES_ARMOR, DamageTypeTags.BYPASSES_SHIELD,
 				DamageTypeTags.BYPASSES_ENCHANTMENTS)) {
-			this.builder(tag).add(HeartbeamPower.DAMAGE_TYPE);
+			this.builder(tag).add(HeartbeamPower.DAMAGE_TYPE).add(HeartbeamPower.REFLECTED_DAMAGE_TYPE);
 		}
 	}
 }

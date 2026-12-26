@@ -20,11 +20,14 @@ public class ModDamageTypeProvider extends FabricDynamicRegistryProvider {
 
 	public static void bootstrap(BootstrapContext<DamageType> context) {
 		context.register(HeartbeamPower.DAMAGE_TYPE, new DamageType("randywinterclassic26.one_shot", DamageScaling.NEVER, 0.1F));
+		context.register(HeartbeamPower.REFLECTED_DAMAGE_TYPE,
+				new DamageType("randywinterclassic26.one_shot_reflected", DamageScaling.NEVER, 0.1F));
 	}
 
 	@Override
 	protected void configure(HolderLookup.Provider registries, Entries entries) {
 		entries.add(registries.lookupOrThrow(Registries.DAMAGE_TYPE), HeartbeamPower.DAMAGE_TYPE);
+		entries.add(registries.lookupOrThrow(Registries.DAMAGE_TYPE), HeartbeamPower.REFLECTED_DAMAGE_TYPE);
 	}
 
 	@Override

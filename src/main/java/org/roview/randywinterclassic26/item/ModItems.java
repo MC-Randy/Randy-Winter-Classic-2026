@@ -274,7 +274,8 @@ public final class ModItems {
 
 	/** Fire a red beam from your chest (HeartbeamPower). */
 	public static final Item HEARTBEAM_CHARM = charm("heartbeam_charm", CharmRarity.LEGENDARY, new Stats("heartbeam_charm"),
-			List.of("tooltip.randywinterclassic26.perk.heartbeam", "tooltip.randywinterclassic26.perk.heartbeam.hint"));
+			List.of("tooltip.randywinterclassic26.perk.heartbeam", "tooltip.randywinterclassic26.perk.heartbeam.hint",
+					"tooltip.randywinterclassic26.perk.heartbeam.bounce.hint"));
 
 	/** Creative-style flight on borrowed wings: they fail just above the clouds (IcarusPower). */
 	public static final Item ICARUS_CHARM = charm("icarus_charm", CharmRarity.LEGENDARY, new Stats("icarus_charm"),

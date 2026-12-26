@@ -141,6 +141,7 @@ public class ModEnglishLangProvider extends FabricLanguageProvider {
 		builder.add("hud.randywinterclassic26.gentle_off", "Gentle mode off [%s]");
 		builder.add("gui.randywinterclassic26.gentle_on", "Gentle mode: no ramming, craters or slam; carry people as long as you like");
 		builder.add("gui.randywinterclassic26.gentle_off", "Gentle mode off");
+		builder.add("tooltip.randywinterclassic26.perk.heartbeam.bounce.hint", "Obsidian reflects it, even back at you.");
 		builder.add("gui.randywinterclassic26.first_dragon", "The first Ender Dragon is immune to One Shot");
 		builder.add("gui.randywinterclassic26.gentle_pure", "The Pure Shrimp is always gentle");
 		builder.add("hud.randywinterclassic26.gentle_pure", "Gentle mode (Pure)");
@@ -302,6 +303,7 @@ public class ModEnglishLangProvider extends FabricLanguageProvider {
 		builder.add("tooltip.randywinterclassic26.perk.heartbeam", "\u2600 Fire a beam that destroys everything in its path");
 		builder.add("tooltip.randywinterclassic26.perk.heartbeam.hint", "Press %s. One hit kills. Carves a 3x3 tunnel; only bedrock-like blocks stop it. 60s cooldown.");
 		builder.add("death.attack.randywinterclassic26.one_shot", "%1$s was one shot by %2$s");
+		builder.add("death.attack.randywinterclassic26.one_shot_reflected", "%1$s was one shot by their own reflection");
 		builder.add("gamerule.randywinterclassic26.one_shot_griefing", "One Shot destroys blocks");
 		builder.add("key.randywinterclassic26.heartbeam", "Fire One Shot");
 		builder.add("tooltip.randywinterclassic26.perk.double_jump", "\\u21c8 Jump again in mid-air");

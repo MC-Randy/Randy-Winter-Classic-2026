@@ -1,7 +1,9 @@
 package org.roview.randywinterclassic26.power;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -69,6 +71,11 @@ public final class HeartbeamPower {
 	public static final double RANGE = 64.0;
 	/** How close to the beam's centre line an entity has to be. */
 	public static final double RADIUS = 1.0;
+	/** A reflected beam has to come this much closer to hit its own shooter. */
+	private static final double SELF_RADIUS = 0.25;
+	public static final int MAX_BOUNCES = 5;
+	/** The beam starts this far in front of the chest. */
+	private static final double CHEST_OFFSET = 0.45;
 	/** The tunnel reaches this many blocks out from the beam's centre block: 1 is 3x3. */
 	private static final int TUNNEL = 1;
 	/** With griefing off the beam passes through this many solid blocks (a thin wall) and stops at the next. */
@@ -81,6 +88,9 @@ public final class HeartbeamPower {
 	public static final double RECOIL = 1.1;
 	public static final int COOLDOWN_TICKS = 60 * 20;
 	public static final ResourceKey<DamageType> DAMAGE_TYPE = ResourceKey.create(Registries.DAMAGE_TYPE, RandyWinterClassic26.id("one_shot"));
+	/** Your own beam coming back: the same damage with its own death message. */
+	public static final ResourceKey<DamageType> REFLECTED_DAMAGE_TYPE = ResourceKey.create(Registries.DAMAGE_TYPE,
+			RandyWinterClassic26.id("one_shot_reflected"));
 	public static final GameRule<Boolean> GRIEFING = GameRuleBuilder.forBoolean(true)
 			.category(GameRuleCategory.PLAYER)
 			.buildAndRegister(RandyWinterClassic26.id("one_shot_griefing"));
@@ -120,7 +130,7 @@ public final class HeartbeamPower {
 
 	/** Where the beam leaves the body: the middle of the chest, a little in front. Same math on client and server. */
 	public static Vec3 origin(Player player, float partialTicks, Vec3 look) {
-		return player.getPosition(partialTicks).add(0, player.getBbHeight() * 0.62, 0).add(look.scale(0.45));
+		return player.getPosition(partialTicks).add(0, player.getBbHeight() * 0.62, 0).add(look.scale(CHEST_OFFSET));
 	}
 
 	/** Whether this player's beam destroys things. */
@@ -128,23 +138,75 @@ public final class HeartbeamPower {
 		return player.level().getGameRules().get(GRIEFING) && player.mayBuild();
 	}
 
+	/** One straight stretch of a beam. */
+	public record Leg(Vec3 from, Vec3 to) {
+	}
+
+	/** Where a stretch ran into something: a mirror that turns it, or something that ends it. */
+	private record Stop(BlockHitResult hit, boolean mirror) {
+	}
+
+	/** Obsidian and crying obsidian turn the beam, and it never breaks them. */
+	public static boolean reflects(BlockState state) {
+		return state.is(Blocks.OBSIDIAN) || state.is(Blocks.CRYING_OBSIDIAN);
+	}
+
 	/**
-	 * Beam end: RANGE blocks along the view, or the first block that stops it. A destroying beam is only stopped by
-	 * unbreakable blocks; otherwise it stops at the first solid block past the {@link #PIERCED_BLOCKS} it goes through.
+	 * The beam's whole course: RANGE blocks in total, turning off obsidian at most MAX_BOUNCES times. A destroying beam
+	 * is otherwise only stopped by unbreakable blocks; one that doesn't destroy stops at the first solid block past the
+	 * {@link #PIERCED_BLOCKS} it goes through. Same math on client and server.
 	 */
-	public static Vec3 end(Player player, Vec3 origin, Vec3 look, boolean destroys) {
-		Vec3 target = origin.add(look.scale(RANGE));
+	public static List<Leg> path(Player player, Vec3 origin, Vec3 look, boolean destroys) {
+		List<Leg> legs = new ArrayList<>();
+		Vec3 from = origin;
+		Vec3 direction = look.normalize();
+		// Pressed against a wall, the beam's start is already inside it: find that wall from the chest itself.
+		Vec3 chest = origin.subtract(look.scale(CHEST_OFFSET));
+		Stop near = trace(player, chest, origin, destroys, new int[] {PIERCED_BLOCKS});
+		if (near != null && near.mirror) {
+			from = chest;
+		}
 		int[] passed = {0};
-		return BlockGetter.traverseBlocks(origin, target, player, (context, pos) -> {
+		double left = RANGE;
+		for (int bounces = 0; left > 0; bounces++) {
+			Vec3 target = from.add(direction.scale(left));
+			Stop stop = trace(player, from, target, destroys, passed);
+			if (stop == null) {
+				legs.add(new Leg(from, target));
+				break;
+			}
+			Vec3 point = stop.hit.getLocation();
+			legs.add(new Leg(from, point));
+			if (!stop.mirror || stop.hit.isInside() || bounces >= MAX_BOUNCES) {
+				break;
+			}
+			left -= from.distanceTo(point);
+			Direction face = stop.hit.getDirection();
+			direction = switch (face.getAxis()) {
+				case X -> direction.multiply(-1, 1, 1);
+				case Y -> direction.multiply(1, -1, 1);
+				case Z -> direction.multiply(1, 1, -1);
+			};
+			// Just off the surface, or the next stretch would hit the same block again.
+			from = point.add(face.getStepX() * 0.001, face.getStepY() * 0.001, face.getStepZ() * 0.001);
+		}
+		return legs;
+	}
+
+	private static Stop trace(Player player, Vec3 from, Vec3 to, boolean destroys, int[] passed) {
+		return BlockGetter.traverseBlocks(from, to, player, (context, pos) -> {
 			BlockState state = context.level().getBlockState(pos);
 			VoxelShape shape = state.getCollisionShape(context.level(), pos, CollisionContext.of(context));
-			BlockHitResult hit = shape.clip(origin, target, pos);
+			BlockHitResult hit = shape.clip(from, to, pos);
 			if (hit == null) {
 				return null;
 			}
+			if (reflects(state)) {
+				return new Stop(hit, true);
+			}
 			boolean stops = destroys ? state.getDestroySpeed(context.level(), pos) < 0 : ++passed[0] > PIERCED_BLOCKS;
-			return stops ? hit.getLocation() : null;
-		}, context -> target);
+			return stops ? new Stop(hit, false) : null;
+		}, context -> null);
 	}
 
 	/** Start the beam if the player can fire it now. Returns whether it started. */
@@ -192,15 +254,24 @@ public final class HeartbeamPower {
 		}
 
 		boolean destroys = destroys(player);
-		Vec3 from = origin(player, 1.0F, look);
-		Vec3 to = end(player, from, look, destroys);
+		List<Leg> legs = path(player, origin(player, 1.0F, look), look, destroys);
+		for (int i = 0; i < legs.size(); i++) {
+			// Only a reflected stretch can come back at the shooter.
+			sweep(level, player, shot, legs.get(i), destroys, i > 0);
+		}
+	}
+
+	/** Breaks and strikes everything along one stretch of the beam. */
+	private static void sweep(ServerLevel level, ServerPlayer player, Shot shot, Leg leg, boolean destroys, boolean reflected) {
+		Vec3 from = leg.from();
+		Vec3 to = leg.to();
 		if (destroys) {
 			carve(level, player, from, to);
 		}
 		Vec3 direction = to.subtract(from).normalize();
-		AABB sweep = new AABB(from, to).inflate(RADIUS);
-		for (Entity entity : level.getEntities(player, sweep, e -> e.isAlive() && !e.isSpectator())) {
-			AABB box = entity.getBoundingBox().inflate(RADIUS);
+		AABB area = new AABB(from, to).inflate(RADIUS);
+		for (Entity entity : level.getEntities(reflected ? null : player, area, e -> e.isAlive() && !e.isSpectator())) {
+			AABB box = entity.getBoundingBox().inflate(entity == player ? SELF_RADIUS : RADIUS);
 			if (!box.contains(from) && box.clip(from, to).isEmpty()) {
 				continue;
 			}
@@ -241,7 +312,9 @@ public final class HeartbeamPower {
 			return;
 		}
 		float damage = living instanceof Player target && ViltrumiteFlight.isMighty(target) ? VILTRUMITE_DAMAGE : DAMAGE;
-		DamageSource source = level.damageSources().source(DAMAGE_TYPE, player);
+		// Your own reflected beam names no attacker, or team friendly-fire rules would spare you.
+		DamageSource source = living == player ? level.damageSources().source(REFLECTED_DAMAGE_TYPE)
+				: level.damageSources().source(DAMAGE_TYPE, player);
 		living.damageCooldownTime = 0;
 		if (ViltrumitePower.legendary(() -> living.hurtServer(level, source, damage))) {
 			living.push(direction.x * 0.6, 0.1 + direction.y * 0.3, direction.z * 0.6);
@@ -278,7 +351,7 @@ public final class HeartbeamPower {
 		}
 		for (BlockPos pos : tunnel) {
 			BlockState state = level.getBlockState(pos);
-			if (!state.isAir() && state.getDestroySpeed(level, pos) >= 0 && level.mayInteract(player, pos)) {
+			if (!state.isAir() && !reflects(state) && state.getDestroySpeed(level, pos) >= 0 && level.mayInteract(player, pos)) {
 				ViltrumiteFlight.breakDropping(level, player, pos.immutable(), state, Blocks.AIR.defaultBlockState());
 			}
 		}

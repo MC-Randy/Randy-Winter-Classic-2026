@@ -87,6 +87,62 @@ public class OneShotTests {
 		});
 	}
 
+	@GameTest(environment = "randywinterclassic26-test:alone_one_shot_bounces", maxTicks = 80)
+	public void bouncesOffObsidianAtAnAngle(GameTestHelper helper) {
+		ServerPlayer player = shooter(helper);
+		// Facing halfway between +X and +Z, at a wall along z = 6: it turns towards +X and -Z.
+		TestSupport.face(player, -45.0F);
+		for (int x = 1; x <= 7; x++) {
+			for (int y = 1; y <= 4; y++) {
+				helper.setBlock(x, y, 6, Blocks.OBSIDIAN);
+			}
+		}
+		Husk banked = husk(helper, 6.5);
+		Husk behind = helper.spawnWithNoFreeWill(EntityTypes.HUSK, new Vec3(5.5, 1, 7.5));
+		helper.assertTrue(HeartbeamPower.fire(player), "beam didn't start");
+		helper.runAfterDelay(AFTER, () -> {
+			helper.assertFalse(banked.isAlive(), "the bank shot missed");
+			helper.assertValueEqual(behind.getHealth(), behind.getMaxHealth(), "health behind the mirror");
+			helper.assertTrue(player.isAlive(), "an angled bounce hit the shooter");
+			for (int x = 1; x <= 7; x++) {
+				helper.assertBlockPresent(Blocks.OBSIDIAN, new BlockPos(x, 2, 6));
+			}
+			done(helper, player);
+		});
+	}
+
+	@GameTest(environment = "randywinterclassic26-test:alone_one_shot_comes_back", maxTicks = 80)
+	public void aHeadOnShotComesBackEvenThroughTeamRules(GameTestHelper helper) {
+		ServerPlayer player = shooter(helper);
+		var scoreboard = helper.getLevel().getScoreboard();
+		var team = scoreboard.addPlayerTeam("oneshot");
+		team.setAllowFriendlyFire(false);
+		scoreboard.addPlayerToTeam(player.getScoreboardName(), team);
+		wall(helper, 4, Blocks.CRYING_OBSIDIAN);
+		helper.assertTrue(HeartbeamPower.fire(player), "beam didn't start");
+		helper.runAfterDelay(AFTER, () -> {
+			scoreboard.removePlayerTeam(team);
+			helper.assertFalse(player.isAlive(), "their own reflected beam spared them");
+			var source = player.getLastDamageSource();
+			helper.assertTrue(source != null && source.is(HeartbeamPower.REFLECTED_DAMAGE_TYPE), "died of " + source);
+			helper.assertBlockPresent(Blocks.CRYING_OBSIDIAN, new BlockPos(4, 2, 3));
+			done(helper, player);
+		});
+	}
+
+	@GameTest(environment = "randywinterclassic26-test:alone_one_shot_bounce_limit")
+	public void bouncesAreLimitedAndShareTheRange(GameTestHelper helper) {
+		ServerPlayer player = shooter(helper);
+		wall(helper, 0, Blocks.OBSIDIAN);
+		wall(helper, 4, Blocks.OBSIDIAN);
+		Vec3 look = player.getViewVector(1.0F);
+		var legs = HeartbeamPower.path(player, HeartbeamPower.origin(player, 1.0F, look), look, true);
+		helper.assertValueEqual(legs.size(), HeartbeamPower.MAX_BOUNCES + 1, "stretches between two mirrors");
+		double length = legs.stream().mapToDouble(leg -> leg.from().distanceTo(leg.to())).sum();
+		helper.assertTrue(length <= HeartbeamPower.RANGE, "travelled " + length);
+		done(helper, player);
+	}
+
 	private static void setDragonKilledBefore(GameTestHelper helper, boolean killed) {
 		try {
 			var fight = helper.getLevel().getServer().getLevel(Level.END).getDragonFight();
@@ -136,7 +192,7 @@ public class OneShotTests {
 	@GameTest(environment = "randywinterclassic26-test:alone_one_shot_destroys_what_is_in_its_path", maxTicks = 80)
 	public void destroysWhatIsInItsPath(GameTestHelper helper) {
 		ServerPlayer player = shooter(helper);
-		wall(helper, 3, Blocks.OBSIDIAN);
+		wall(helper, 3, Blocks.STONE_BRICKS);
 		helper.setBlock(4, 2, 3, Blocks.CHEST);
 		helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(4, 2, 3)), net.minecraft.world.level.block.entity.BlockEntityTypes.CHEST)
 				.ifPresent((ChestBlockEntity chest) -> chest.setItem(0, new ItemStack(Items.DIAMOND, 5)));
@@ -163,8 +219,8 @@ public class OneShotTests {
 				}
 			}
 			helper.assertBlockPresent(Blocks.AIR, new BlockPos(4, 2, 3));
-			helper.assertBlockPresent(Blocks.OBSIDIAN, new BlockPos(3, 4, 3)); // above the 3x3
-			helper.assertBlockPresent(Blocks.OBSIDIAN, new BlockPos(3, 2, 1)); // beside it
+			helper.assertBlockPresent(Blocks.STONE_BRICKS, new BlockPos(3, 4, 3)); // above the 3x3
+			helper.assertBlockPresent(Blocks.STONE_BRICKS, new BlockPos(3, 2, 1)); // beside it
 			helper.assertFalse(cart.isAlive(), "the minecart survived");
 			helper.assertTrue(treasure.isAlive(), "a dropped treasure was destroyed");
 			helper.assertTrue(dropped.isAlive(), "a dropped item was destroyed");
