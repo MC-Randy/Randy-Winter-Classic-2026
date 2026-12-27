@@ -2,6 +2,7 @@ package org.roview.randywinterclassic26.power;
 
 import java.util.List;
 
+import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -9,6 +10,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -32,6 +34,10 @@ public final class SatchelPower {
 	private static final AttachmentType<NonNullList<ItemStack>> CONTENTS = AttachmentRegistry.create(RandyWinterClassic26.id("satchel"),
 			builder -> builder.persistent(ItemStack.OPTIONAL_CODEC.listOf().xmap(SatchelPower::pad, list -> list)).copyOnDeath());
 
+	/** The size of a satchel a lockout took off: its contents wait here until one that big is worn again. */
+	private static final AttachmentType<Integer> KEPT = AttachmentRegistry.create(RandyWinterClassic26.id("satchel_kept"),
+			builder -> builder.persistent(Codec.INT).copyOnDeath());
+
 	private SatchelPower() {
 	}
 
@@ -53,10 +59,28 @@ public final class SatchelPower {
 				: Charm.isWearing(player, ModItems.BASIC_SATCHEL_CHARM) ? BASIC_SLOTS : 0;
 	}
 
-	/** How many places the worn satchel holds on to, locked out or not: only what is past these spills. */
+	/** A lockout is taking this charm off: if it's a worn satchel, don't spill it. */
+	public static void keep(Player player, Item charm) {
+		int slots = charm == ModItems.SUPER_SATCHEL_CHARM ? SUPER_SLOTS : charm == ModItems.BASIC_SATCHEL_CHARM ? BASIC_SLOTS : 0;
+		if (slots > 0 && Charm.isWearing(player, charm)) {
+			player.setAttached(KEPT, slots);
+		}
+	}
+
+	/** How many places hold on to their items; only what is past these spills. */
 	private static int held(Player player) {
-		return Charm.isEquipped(player, ModItems.SUPER_SATCHEL_CHARM) ? SUPER_SLOTS
-				: Charm.isEquipped(player, ModItems.BASIC_SATCHEL_CHARM) ? BASIC_SLOTS : 0;
+		int worn = size(player);
+		int kept = player.getAttachedOrElse(KEPT, 0);
+		if (kept == 0) {
+			return worn;
+		}
+		// Worn again, or the charm was taken away altogether: the usual rules from here on.
+		Item charm = kept == SUPER_SLOTS ? ModItems.SUPER_SATCHEL_CHARM : ModItems.BASIC_SATCHEL_CHARM;
+		if (worn >= kept || !Charm.owns(player, charm)) {
+			player.removeAttached(KEPT);
+			return worn;
+		}
+		return kept;
 	}
 
 	/** Puts as much of the stack as fits into the satchel, shrinking it. Returns whether anything went in. */
@@ -88,6 +112,7 @@ public final class SatchelPower {
 
 	/** Death without keepInventory: everything falls out. */
 	public static void dropAll(Player player) {
+		player.removeAttached(KEPT);
 		drop(player, 0, true);
 	}
 

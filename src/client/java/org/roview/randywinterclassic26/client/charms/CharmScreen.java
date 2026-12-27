@@ -505,14 +505,14 @@ public class CharmScreen extends AbstractContainerScreen<CharmMenu> {
 		if (lockout > 0) {
 			return Component.translatable("gui.randywinterclassic26.lockout.left", CharmLockout.time(lockout)).withStyle(ChatFormatting.RED);
 		}
-		if (charm == ModItems.SHRIMP_CHARM && Charm.isEquipped(this.player, charm) && ShrimpThrone.bound(this.player)) {
+		if (charm == ModItems.SHRIMP_CHARM && Charm.isWearing(this.player, charm) && ShrimpThrone.bound(this.player)) {
 			return Component.translatable("gui.randywinterclassic26.throne.bound").withStyle(ChatFormatting.LIGHT_PURPLE);
 		}
 		if (this.wouldCrown(charm)) {
 			return Component.translatable(this.confirmShrimp ? "gui.randywinterclassic26.throne.confirm" : "gui.randywinterclassic26.throne.warn")
 					.withStyle(ChatFormatting.LIGHT_PURPLE);
 		}
-		if (Charm.isEquipped(this.player, charm)) {
+		if (Charm.isWearing(this.player, charm)) {
 			return Component.translatable("gui.randywinterclassic26.charm.click_remove").withStyle(ChatFormatting.YELLOW);
 		}
 		Component reason = Charm.checkEquip(this.player, charm).reason();

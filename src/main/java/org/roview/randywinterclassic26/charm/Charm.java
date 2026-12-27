@@ -248,7 +248,7 @@ public final class Charm {
 			DiscordAnnouncer.pureCharm(serverPlayer, item, pure.size());
 			CharmAdvancements.pure(serverPlayer, item);
 		}
-		if (isEquipped(player, item) && (equippedPure(player).size() > PURE_SLOTS || wearsOrdinaryShrimp(player))) {
+		if (isWearing(player, item) && (equippedPure(player).size() > PURE_SLOTS || wearsOrdinaryShrimp(player))) {
 			unequip(player, item);
 		}
 		return true;
@@ -278,20 +278,14 @@ public final class Charm {
 
 	/** The ordinary Shrimp Charm allows no Pure charms beside it (a Pure Shrimp does). */
 	private static boolean wearsOrdinaryShrimp(Player player) {
-		return isEquipped(player, ModItems.SHRIMP_CHARM) && !isPure(player, ModItems.SHRIMP_CHARM);
+		return isWearing(player, ModItems.SHRIMP_CHARM) && !isPure(player, ModItems.SHRIMP_CHARM);
 	}
 
 	public static List<CharmItem> equipped(Player player) {
 		return charms(player.getAttached(EQUIPPED));
 	}
 
-	/** Worn and working: what every power asks. */
 	public static boolean isWearing(Player player, Item item) {
-		return isEquipped(player, item) && !CharmLockout.locked(player, item);
-	}
-
-	/** In a slot, working or locked out: for the loadout itself and for things that must not be torn down. */
-	public static boolean isEquipped(Player player, Item item) {
 		return equipped(player).contains(item);
 	}
 
@@ -385,11 +379,8 @@ public final class Charm {
 
 	/** Equip it if it's off (and fits), take it off if it's on. Server side, from the Charms menu. */
 	public static boolean toggle(Player player, Item item) {
-		if (!isEquipped(player, item)) {
+		if (!isWearing(player, item)) {
 			return equip(player, item);
-		}
-		if (CharmLockout.locked(player, item)) {
-			return false;
 		}
 		// The Viltrumite can't take it off.
 		return !(item == ModItems.SHRIMP_CHARM && ShrimpThrone.bound(player)) && unequip(player, item);
@@ -546,7 +537,8 @@ public final class Charm {
 		int capacity = capacity(player);
 		for (CharmItem charm : charms(raw)) {
 			boolean isPure = isPure(player, charm);
-			if (!owns(player, charm) || !families.add(family(charm))) {
+			// Locked out: loadouts saved when a locked charm stayed in its slot.
+			if (CharmLockout.locked(player, charm) || !owns(player, charm) || !families.add(family(charm))) {
 				continue;
 			}
 			if (isPure ? pure < PURE_SLOTS : normal < SLOTS && used + cost(charm) <= capacity) {
@@ -582,9 +574,6 @@ public final class Charm {
 		Map<Identifier, AttributeModifier> wanted = new HashMap<>();
 		Map<Identifier, Holder<Attribute>> attributes = new HashMap<>();
 		for (CharmItem charm : equipped(player)) {
-			if (CharmLockout.locked(player, charm)) {
-				continue;
-			}
 			for (ItemAttributeModifiers.Entry entry : charm.wornModifiers().modifiers()) {
 				// A Pure Shrimp has an ordinary body.
 				if (charm == ModItems.SHRIMP_CHARM && isPure(player, charm) && PURE_SHRIMP_LACKS.contains(entry.attribute())) {

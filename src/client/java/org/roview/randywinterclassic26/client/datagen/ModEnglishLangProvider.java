@@ -143,7 +143,7 @@ public class ModEnglishLangProvider extends FabricLanguageProvider {
 		builder.add("gui.randywinterclassic26.gentle_off", "Gentle mode off");
 		builder.add("tooltip.randywinterclassic26.perk.heartbeam.bounce.hint", "Obsidian reflects it, even back at you.");
 		builder.add("tooltip.randywinterclassic26.perk.keepsake.hint", "Killed by a player: all charms lock out for a while.");
-		builder.add("gui.randywinterclassic26.lockout.start", "Keepsake's price: your charms are locked out. Rarer ones take longer.");
+		builder.add("gui.randywinterclassic26.lockout.start", "Keepsake's price: your other charms came off and are locked out. Rarer ones take longer.");
 		builder.add("gui.randywinterclassic26.lockout.left", "Locked out: %s");
 		builder.add("gui.randywinterclassic26.equip.locked_out", "Locked out");
 		builder.add("gui.randywinterclassic26.equip.no_pure_with_shrimp", "Pure charms can't be worn with the Shrimp");

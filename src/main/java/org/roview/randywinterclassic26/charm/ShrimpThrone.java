@@ -278,7 +278,7 @@ public final class ShrimpThrone {
 				Charm.unequip(player, shrimp);
 				Charm.setPure(player, shrimp, false);
 			}
-			if (Charm.isEquipped(player, shrimp)) {
+			if (Charm.isWearing(player, shrimp)) {
 				if (saved.released.remove(id) || saved.holder != null && !saved.holder.equals(id)) {
 					Charm.unequip(player, shrimp);
 					saved.setDirty();

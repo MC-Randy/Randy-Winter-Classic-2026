@@ -19,11 +19,12 @@ import net.minecraft.world.item.Item;
 
 import org.roview.randywinterclassic26.RandyWinterClassic26;
 import org.roview.randywinterclassic26.item.ModItems;
+import org.roview.randywinterclassic26.power.SatchelPower;
 
 /**
- * The price of Keepsake: killed by another player while it is working, you respawn with every charm you own locked out,
- * for longer the rarer it is. A locked charm stays where it is (worn or not), does nothing, and can't be put on or
- * taken off until its time is up.
+ * The price of Keepsake: killed by another player while wearing it, you respawn with every other charm you had on taken
+ * off and locked out, for longer the rarer it is. A locked charm can't be put on until its time is up. Keepsake itself
+ * stays on, and charms that weren't worn aren't locked.
  */
 public final class CharmLockout {
 	/** When each locked charm works again (game time). */
@@ -34,7 +35,7 @@ public final class CharmLockout {
 					// Everyone: whether someone's Shroud or Hat works matters to the others.
 					.syncWith(ByteBufCodecs.map(HashMap::new, ByteBufCodecs.registry(Registries.ITEM), ByteBufCodecs.VAR_LONG),
 							AttachmentSyncPredicate.all()));
-	/** Died to a player with Keepsake: lock everything at the respawn, after Keepsake has done its job. */
+	/** Died to a player with Keepsake: lock what was worn at the respawn, after Keepsake has done its job. */
 	private static final AttachmentType<Boolean> PENDING = AttachmentRegistry.create(RandyWinterClassic26.id("charm_lockout_pending"),
 			builder -> builder.persistent(Codec.BOOL).copyOnDeath());
 
@@ -55,26 +56,31 @@ public final class CharmLockout {
 				|| victim.getKillCredit() instanceof Player credited && credited != victim;
 	}
 
-	/** Locks every owned charm if the death called for it. */
+	/** Takes off and locks every worn charm but Keepsake, if the death called for it. */
 	static void onRespawn(ServerPlayer player) {
 		if (!player.getAttachedOrElse(PENDING, false)) {
 			return;
 		}
 		player.removeAttached(PENDING);
-		long now = player.level().getGameTime();
-		Map<Item, Long> until = new HashMap<>();
-		for (CharmItem charm : Charm.collection(player)) {
-			until.put(charm, now + duration(charm.rarity()));
+		boolean any = false;
+		for (CharmItem charm : Charm.equipped(player)) {
+			if (charm != ModItems.KEEPSAKE_CHARM) {
+				lock(player, charm, duration(charm.rarity()));
+				any = true;
+			}
 		}
-		player.setAttached(UNTIL, Map.copyOf(until));
-		player.sendSystemMessage(Component.translatable("gui.randywinterclassic26.lockout.start"));
+		if (any) {
+			player.sendSystemMessage(Component.translatable("gui.randywinterclassic26.lockout.start"));
+		}
 	}
 
-	/** Locks one charm for this many ticks from now (the tests use short ones). */
+	/** Takes one charm off and locks it for this many ticks from now (the tests use short ones). */
 	public static void lock(Player player, Item charm, int ticks) {
 		Map<Item, Long> until = new HashMap<>(player.getAttachedOrElse(UNTIL, Map.of()));
 		until.put(charm, player.level().getGameTime() + ticks);
 		player.setAttached(UNTIL, Map.copyOf(until));
+		SatchelPower.keep(player, charm);
+		Charm.unequip(player, charm);
 	}
 
 	/** How long a charm of this rarity stays locked, in ticks. */
